@@ -19,6 +19,7 @@ export async function getPublicConfig(_req, res) {
     exposeOtp: config.exposeOtp,
     yape: { name: config.yape.name, phone: config.yape.phone, qrImage: config.yape.qrImage },
     featuredIds: getSettings().featuredIds,
+    whatsapp: { phone: getSettings().whatsappPhone || '', message: getSettings().whatsappMessage || '' },
     supportEmail: config.supportEmail,
     adminDefaultCredentialsActive: config.adminDefaultCredentialsActive,
     ...(config.adminDefaultCredentialsActive ? { adminDefaultUser: config.adminUser } : {}),
@@ -42,6 +43,7 @@ export function renderProductPage(req, res, next) {
 }
 
 export function getSitemap(_req, res) {
+  res.setHeader('X-Robots-Tag', 'noindex');
   res.type('application/xml').send(buildSitemapXml(listProducts()));
 }
 

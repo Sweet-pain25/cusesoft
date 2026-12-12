@@ -3574,3 +3574,43 @@ select.input {
 .tutorial-screen { aspect-ratio: 16 / 9; width: 100%; overflow: hidden; border-radius: 12px; background: #000; margin-top: 8px; }
 .tutorial-screen iframe, .tutorial-screen video { display: block; border: 0; width: 100%; height: 100%; }
 .download-actions, .order-links { flex-wrap: wrap; }
+
+/* WhatsApp floating bubble */
+.wa-bubble {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: #25D366;
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+  z-index: 999;
+  text-decoration: none;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.wa-bubble:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+}
+.wa-bubble:focus-visible {
+  outline: 3px solid rgba(37, 211, 102, 0.45);
+  outline-offset: 3px;
+}
+.wa-bubble svg {
+  width: 28px;
+  height: 28px;
+  display: block;
+}
+@media (max-width: 640px) {
+  .wa-bubble {
+    right: 16px;
+    bottom: 16px;
+    width: 52px;
+    height: 52px;
+  }
+}

@@ -10,6 +10,8 @@ function defaultSettings() {
     yapePhone: config.yape.phone,
     yapeQrImage: config.yape.qrImage || '',
     featuredIds: ['freelance-os', 'react-desde-cero'],
+    whatsappPhone: '',
+    whatsappMessage: 'Hola CuseSoft, necesito ayuda con mi compra',
   };
 }
 
@@ -17,7 +19,9 @@ let settings = defaultSettings();
 
 export async function refreshSettings() {
   const stored = await readStoreSettings();
-  settings = { ...defaultSettings(), ...(stored || {}) };
+  const defaults = defaultSettings();
+  settings = { ...defaults, ...(stored || {}) };
+  if (!settings.whatsappMessage) settings.whatsappMessage = defaults.whatsappMessage;
   applyToConfig(settings);
   return getSettings();
 }
@@ -62,6 +66,17 @@ export async function updateSettings(patch) {
   }
   if (patch?.yapeQrImage !== undefined) {
     next.yapeQrImage = String(patch.yapeQrImage).trim().slice(0, 240);
+  }
+  if (patch?.whatsappPhone !== undefined) {
+    const raw = String(patch.whatsappPhone).trim();
+    const digits = raw.replace(/[^\d]/g, '');
+    if (raw && (digits.length < 8 || digits.length > 15)) {
+      throw new HttpError(400, 'Ingresa un numero de WhatsApp valido (con codigo de pais, solo digitos).', 'INVALID_WHATSAPP_PHONE');
+    }
+    next.whatsappPhone = digits;
+  }
+  if (patch?.whatsappMessage !== undefined) {
+    next.whatsappMessage = String(patch.whatsappMessage).trim().slice(0, 200);
   }
   if (Array.isArray(patch?.featuredIds)) {
     next.featuredIds = [...new Set(patch.featuredIds.map((id) => String(id).trim()).filter(Boolean))];

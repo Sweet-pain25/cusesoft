@@ -635,6 +635,8 @@ export function createAdminController({
     if ($('#setYapeQr')) $('#setYapeQr').value = s.yapeQrImage || '';
     if ($('#setStoreName')) $('#setStoreName').value = s.storeName || '';
     if ($('#setSupportEmail')) $('#setSupportEmail').value = s.supportEmail || '';
+    if ($('#setWhatsappPhone')) $('#setWhatsappPhone').value = s.whatsappPhone || '';
+    if ($('#setWhatsappMessage')) $('#setWhatsappMessage').value = s.whatsappMessage || '';
     if ($('#setManualApproval')) $('#setManualApproval').checked = Boolean(s.requireManualApproval);
 
     updateYapePreview(s.yapeQrImage || '');
@@ -1548,6 +1550,8 @@ export function createAdminController({
             yapeQrImage: $('#setYapeQr').value.trim(),
             storeName: $('#setStoreName').value.trim(),
             supportEmail: $('#setSupportEmail').value.trim(),
+            whatsappPhone: $('#setWhatsappPhone')?.value.trim() || '',
+            whatsappMessage: $('#setWhatsappMessage')?.value.trim() || '',
             requireManualApproval: $('#setManualApproval').checked,
             featuredIds,
           },

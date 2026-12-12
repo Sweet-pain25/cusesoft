@@ -1,7 +1,12 @@
 <!doctype html>
 <html lang="es">
 <head>
-  <meta charset="utf-8">
+<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-N4C4CJP3"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+</script>  <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#07060d">
   <title>Comprar cursos y plantillas digitales en Perú | CuseSoft</title>
@@ -412,6 +417,15 @@
                   <label for="setSupportEmail">Correo de soporte</label>
                   <input class="input" id="setSupportEmail" type="email" placeholder="soporte@cusesoft.com">
                 </div>
+                <div class="field">
+                  <label for="setWhatsappPhone">WhatsApp de la empresa</label>
+                  <input class="input" id="setWhatsappPhone" type="tel" placeholder="51999999999">
+                  <small class="field-help">Numero con codigo de pais, solo digitos (ej. Peru: 51 + numero).</small>
+                </div>
+                <div class="field">
+                  <label for="setWhatsappMessage">Mensaje inicial de WhatsApp</label>
+                  <input class="input" id="setWhatsappMessage" type="text" placeholder="Hola CuseSoft, necesito ayuda con mi compra">
+                </div>
                 <label class="admin-check-row">
                   <input type="checkbox" id="setManualApproval">
                   <span>
@@ -706,5 +720,6 @@
   </noscript>
 
   <script type="module" src="/js/main.js"></script>
+  <script src="/js/whatsapp.js" defer></script>
 </body>
 </html>

@@ -492,7 +492,7 @@ async function settingsRequest(method = 'GET', body) {
 export async function readStoreSettings() {
   const row = await settingsRequest();
   if (!row) return null;
-  return { storeName: row.store_name, supportEmail: row.support_email, requireManualApproval: row.require_manual_approval, yapeName: row.yape_name, yapePhone: row.yape_phone, yapeQrImage: row.yape_qr_image || '', featuredIds: Array.isArray(row.featured_ids) ? row.featured_ids : [] };
+  return { storeName: row.store_name, supportEmail: row.support_email, requireManualApproval: row.require_manual_approval, yapeName: row.yape_name, yapePhone: row.yape_phone, yapeQrImage: row.yape_qr_image || '', featuredIds: Array.isArray(row.featured_ids) ? row.featured_ids : [], whatsappPhone: row.whatsapp_phone || '', whatsappMessage: row.whatsapp_message || '' };
 }
 
 export async function writeStoreSettings(settings) {

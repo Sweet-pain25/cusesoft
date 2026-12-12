@@ -120,6 +120,8 @@ create table if not exists public.store_settings (
   yape_name text not null default 'CuseSoft Store',
   yape_phone text not null default '999 999 999',
   yape_qr_image text not null default '',
+  whatsapp_phone text not null default '',
+  whatsapp_message text not null default 'Hola CuseSoft, necesito ayuda con mi compra',
   featured_ids jsonb not null default '["freelance-os","react-desde-cero"]'::jsonb,
   updated_at timestamptz not null default now()
 );
