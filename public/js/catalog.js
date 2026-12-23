@@ -2,6 +2,8 @@ import { api } from './api.js';
 import { openAuth } from './auth.js';
 import { addProductToCart } from './cart.js';
 import { openCheckout } from './checkout.js';
+import { renderFeatured } from './featured.js';
+import { animateCards } from './motion.js';
 import {
   filteredProducts,
   formatMoney,
@@ -174,10 +176,7 @@ function syncHeroFeatured() {
   const featured = ids.map((id) => getProduct(id)).filter((product) => product && product.active !== false);
   art.hidden = featured.length === 0;
   art.dataset.count = String(featured.length);
-  grid.innerHTML = featured.map((product) => `<button class="hero-featured-card" type="button" data-product="${esc(product.id)}" aria-label="Ver ${esc(product.name)}">
-    <img src="${esc(product.cover)}" alt="" loading="eager">
-    <span class="hero-featured-meta"><span>${esc(product.name)}</span><strong>${formatMoney(product.price)}</strong></span>
-  </button>`).join('');
+  renderFeatured(grid, featured);
 }
 
 export async function initCatalog() {
@@ -264,6 +263,7 @@ export async function initCatalog() {
     renderChips();
     renderGrid();
     syncHeroFeatured();
+    animateCards([...($('#productGrid')?.children || [])]);
 
     const addParam = new URLSearchParams(window.location.search).get('add');
     if (addParam && getProduct(addParam)) {

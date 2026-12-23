@@ -38,13 +38,17 @@
         </span>
         <span class="brand-text"><% if (storeName === 'CuseSoft') { %>Cuse<b class="brand-green">Soft</b><% } else { %><%= storeName %><% } %><span>Store</span></span>
       </a>
-      <nav class="main-nav" aria-label="Navegación principal">
-        <a href="/#catalogo">Catálogo</a>
-        <a href="/#como-funciona">Cómo funciona</a>
-        <a href="/#preguntas">Preguntas</a>
+      <nav class="main-nav" id="mainNav" aria-label="Navegación principal">
+        <a href="/#catalogo"><span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg></span>Catálogo</a>
+        <a href="/#como-funciona"><span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 5h8"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/></svg></span>Cómo funciona</a>
+        <a href="/#preguntas"><span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5"/><path d="M12 17h.01"/></svg></span>Preguntas</a>
       </nav>
       <div class="header-actions">
-        <a class="btn btn-ghost btn-sm" href="/#catalogo">← Volver al catálogo</a>
+        <a class="btn btn-ghost btn-sm back-link" href="/#catalogo" aria-label="Volver al catálogo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg><span>Volver al catálogo</span></a>
+        <button class="menu-btn" id="menuBtn" type="button" aria-label="Abrir menú" aria-expanded="false" aria-controls="mainNav">
+          <span class="menu-ico-open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h16"/></svg></span>
+          <span class="menu-ico-close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span>
+        </button>
       </div>
     </div>
   </header>
@@ -70,9 +74,9 @@
 
           <% if (product.includes && product.includes.length) { %>
             <h2 style="font-size:15px;margin-bottom:10px;">Qué incluye</h2>
-            <ul style="display:grid;gap:8px;margin-bottom:24px;color:var(--muted);font-size:14px;">
+            <ul class="detail-includes" style="display:grid;gap:8px;margin-bottom:24px;color:var(--muted);font-size:14px;">
               <% product.includes.forEach(function(item) { %>
-                <li>✓ <%= item %></li>
+                <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span><%= item %></span></li>
               <% }); %>
             </ul>
           <% } %>
@@ -92,6 +96,7 @@
       <a href="/sitemap.xml">Sitemap</a>
     </div>
   </footer>
+  <script type="module" src="/js/nav.js"></script>
   <script src="/js/whatsapp.js" defer></script>
 </body>
 </html>
