@@ -39,7 +39,7 @@ async function qrFor(order) {
     errorCorrectionLevel: 'M',
     margin: 2,
     width: 480,
-    color: { dark: '#2B1450', light: '#FFFFFF' },
+    color: { dark: '#1E2A3A', light: '#FFFFFF' },
   });
   return { image: dataUrl, generated: true };
 }

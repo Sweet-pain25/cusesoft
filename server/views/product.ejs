@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <script src="/js/analytics.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#07060d">
+  <meta name="theme-color" content="#0f1828">
   <title><%= meta.title %></title>
   <meta name="description" content="<%= meta.description %>">
   <link rel="canonical" href="<%= meta.canonicalUrl %>">
@@ -34,9 +34,9 @@
     <div class="container header-inner">
       <a class="brand" href="/" aria-label="<%= storeName %> Store, ir al inicio">
         <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 32 32" fill="none"><path d="M20.7 25.2A10.4 10.4 0 1 1 20.7 6.8" stroke="currentColor" stroke-width="4.2" stroke-linecap="round"/><circle cx="23.6" cy="16" r="3.1" fill="currentColor"/></svg>
+          <svg viewBox="305 190 414 466"><path fill="currentColor" d="M311 311 512 195 600 246 469 584 512 609 677 514V487L713 466V535L512 651 424 600 555 262 512 237 347 332V358L311 379ZM446 323 512 285 522 291 507 330 446 365ZM577 480V522L512 561 502 555 517 516Z"/><path fill="#12b47c" d="M427 334V377L349 423 427 468V511L311 443V403ZM597 334 713 403V443L597 511V468L675 423 597 377ZM618 256 713 311V379L677 358V332L605 290ZM311 466 347 487V514L419 555 406 590 311 535Z"/></svg>
         </span>
-        <span class="brand-text"><%= storeName %><span>Store</span></span>
+        <span class="brand-text"><% if (storeName === 'CuseSoft') { %>Cuse<b class="brand-green">Soft</b><% } else { %><%= storeName %><% } %><span>Store</span></span>
       </a>
       <nav class="main-nav" aria-label="Navegación principal">
         <a href="/#catalogo">Catálogo</a>

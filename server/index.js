@@ -724,30 +724,30 @@ if (config.devMode || process.env.ALLOW_DEV_OUTBOX === 'true') {
       .map(
         (entry) => `
         <tr>
-          <td style="padding:14px 16px;border-bottom:1px solid #ece7f8;">
-            <a href="/api/dev/outbox/${encodeURIComponent(entry.id)}" style="color:#6d28d9;font-weight:700;text-decoration:none;">${escapeHtml(entry.subject)}</a>
-            <div style="font-size:12px;color:#8b81a8;margin-top:4px;">Para: ${escapeHtml(entry.to)} · ${escapeHtml(entry.createdAt)}</div>
+          <td style="padding:14px 16px;border-bottom:1px solid #dbe8e3;">
+            <a href="/api/dev/outbox/${encodeURIComponent(entry.id)}" style="color:#08744f;font-weight:700;text-decoration:none;">${escapeHtml(entry.subject)}</a>
+            <div style="font-size:12px;color:#5f7080;margin-top:4px;">Para: ${escapeHtml(entry.to)} · ${escapeHtml(entry.createdAt)}</div>
           </td>
-          <td style="padding:14px 16px;border-bottom:1px solid #ece7f8;text-align:right;white-space:nowrap;">
-            ${entry.code ? `<span style="background:#ede9fe;color:#5b21b6;padding:6px 10px;border-radius:8px;font-family:monospace;font-weight:700;">OTP ${escapeHtml(entry.code)}</span>` : ''}
+          <td style="padding:14px 16px;border-bottom:1px solid #dbe8e3;text-align:right;white-space:nowrap;">
+            ${entry.code ? `<span style="background:#d2ede5;color:#075f41;padding:6px 10px;border-radius:8px;font-family:monospace;font-weight:700;">OTP ${escapeHtml(entry.code)}</span>` : ''}
           </td>
         </tr>`,
       )
       .join('');
     res.type('html').send(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bandeja de desarrollo</title></head>
-<body style="margin:0;background:#f6f3fc;font-family:'Segoe UI',system-ui,sans-serif;color:#241442;">
+<body style="margin:0;background:#edf5f2;font-family:'Segoe UI',system-ui,sans-serif;color:#1e2a3a;">
 <div style="max-width:760px;margin:40px auto;padding:0 16px;">
-  <div style="background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 18px 50px rgba(60,28,120,.12);">
-    <div style="background:linear-gradient(135deg,#6d28d9,#c026d3);padding:24px 26px;color:#fff;">
+  <div style="background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 18px 50px rgba(23,35,52,.12);">
+    <div style="background:#172334;padding:24px 26px;color:#fff;">
       <div style="font-size:13px;opacity:.8;letter-spacing:.08em;text-transform:uppercase;">${escapeHtml(config.storeName)}</div>
       <h1 style="margin:6px 0 0;font-size:22px;">Bandeja de correos de desarrollo</h1>
     </div>
-    <div style="padding:18px 26px 8px;font-size:13px;color:#6b6385;line-height:1.6;">
+    <div style="padding:18px 26px 8px;font-size:13px;color:#4d5c6d;line-height:1.6;">
       No hay Resend configurado, así que los correos se guardan aquí. En producción configura RESEND_API_KEY y MAIL_FROM en <code>.env</code>.
     </div>
-    <table style="width:100%;border-collapse:collapse;">${rows || `<tr><td style="padding:34px;text-align:center;color:#8b81a8;">Todavía no se envió ningún correo.</td></tr>`}</table>
-    <div style="padding:18px 26px 24px;"><a href="/" style="color:#6d28d9;font-weight:700;text-decoration:none;">← Volver a la tienda</a></div>
+    <table style="width:100%;border-collapse:collapse;">${rows || `<tr><td style="padding:34px;text-align:center;color:#5f7080;">Todavía no se envió ningún correo.</td></tr>`}</table>
+    <div style="padding:18px 26px 24px;"><a href="/" style="color:#08744f;font-weight:700;text-decoration:none;">← Volver a la tienda</a></div>
   </div>
 </div>
 </body></html>`);

@@ -51,13 +51,13 @@ function variantShapes(index, accent) {
 }
 
 function coverSvg(product, index) {
-  const accent = product.accent || '#8b5cf6';
+  const accent = product.accent || '#12b47c';
   const dark = shade(accent, -110);
   const twoDigits = String(index + 1).padStart(2, '0');
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 520" role="img" aria-label="${esc(product.name)}">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#0a0613"/>
+      <stop offset="0" stop-color="#0f1828"/>
       <stop offset="0.62" stop-color="${dark}"/>
       <stop offset="1" stop-color="${shade(accent, -70)}"/>
     </linearGradient>
@@ -126,7 +126,7 @@ function hexToRgb01(hex) {
 }
 
 function makePdf(product) {
-  const accent = product.accent || '#8b5cf6';
+  const accent = product.accent || '#12b47c';
   const accentRgb = hexToRgb01(accent);
   const darkRgb = hexToRgb01(shade(accent, -110));
   const parts = [];
@@ -142,18 +142,18 @@ function makePdf(product) {
 
   text('F2', 28, '1 1 1', 48, PAGE_HEIGHT - 64, 'CuseSoft');
   text('F1', 11, '1 1 1', 48, PAGE_HEIGHT - 84, 'Productos digitales · Tienda oficial');
-  text('F1', 9, '0.85 0.82 1', 48, PAGE_HEIGHT - 112, product.category.toUpperCase());
+  text('F1', 9, '0.82 0.93 0.9', 48, PAGE_HEIGHT - 112, product.category.toUpperCase());
 
   let y = PAGE_HEIGHT - 210;
   const titleLines = wrap(product.name, 34);
   for (const line of titleLines) {
-    text('F2', 30, '0.11 0.06 0.19', 48, y, line);
+    text('F2', 30, '0.09 0.14 0.2', 48, y, line);
     y -= 36;
   }
 
   y -= 4;
   for (const line of wrap(product.tagline, 74)) {
-    text('F1', 13, '0.35 0.32 0.46', 48, y, line);
+    text('F1', 13, '0.32 0.38 0.44', 48, y, line);
     y -= 20;
   }
 
@@ -162,39 +162,39 @@ function makePdf(product) {
   y -= 34;
 
   for (const line of wrap(product.description, 88)) {
-    text('F1', 11, '0.23 0.20 0.34', 48, y, line);
+    text('F1', 11, '0.2 0.27 0.35', 48, y, line);
     y -= 17;
   }
 
   y -= 22;
-  text('F2', 14, '0.11 0.06 0.19', 48, y, 'Contenido incluido');
+  text('F2', 14, '0.09 0.14 0.2', 48, y, 'Contenido incluido');
   y -= 26;
 
   for (const item of product.includes) {
     parts.push(`q ${accentRgb} rg 50 ${y + 3} 5 5 re f Q`);
     for (const [index, line] of wrap(item, 82).entries()) {
-      text('F1', 11, '0.23 0.20 0.34', 64, y - index * 15, line);
+      text('F1', 11, '0.2 0.27 0.35', 64, y - index * 15, line);
     }
     y -= 15 * Math.max(1, wrap(item, 82).length) + 6;
   }
 
   y -= 10;
-  parts.push(`q 0.96 0.94 0.99 rg 48 ${y - 64} ${PAGE_WIDTH - 96} 64 re f Q`);
+  parts.push(`q 0.93 0.97 0.95 rg 48 ${y - 64} ${PAGE_WIDTH - 96} 64 re f Q`);
   parts.push(`q ${accentRgb} rg 48 ${y - 64} 4 64 re f Q`);
-  text('F2', 10, '0.30 0.18 0.60', 64, y - 20, 'CÓMO USAR ESTE PRODUCTO');
+  text('F2', 10, '0.03 0.45 0.31', 64, y - 20, 'CÓMO USAR ESTE PRODUCTO');
   text(
     'F1',
     9,
-    '0.35 0.32 0.46',
+    '0.32 0.38 0.44',
     64,
     y - 38,
     'Mira el video de instrucciones incluido en el correo de compra y descarga el archivo',
   );
-  text('F1', 9, '0.35 0.32 0.46', 64, y - 51, 'nuevamente desde "Mis compras" cuando lo necesites.');
+  text('F1', 9, '0.32 0.38 0.44', 64, y - 51, 'nuevamente desde "Mis compras" cuando lo necesites.');
 
-  text('F1', 9, '0.55 0.52 0.64', 48, 56, `Pedido digital · ${product.id} · ${new Date().getFullYear()}`);
-  text('F1', 9, '0.55 0.52 0.64', 48, 42, 'Documento de muestra generado para la tienda CuseSoft.');
-  text('F1', 9, '0.55 0.52 0.64', 48, 28, 'Los enlaces de descarga son personales e intransferibles.');
+  text('F1', 9, '0.38 0.45 0.52', 48, 56, `Pedido digital · ${product.id} · ${new Date().getFullYear()}`);
+  text('F1', 9, '0.38 0.45 0.52', 48, 42, 'Documento de muestra generado para la tienda CuseSoft.');
+  text('F1', 9, '0.38 0.45 0.52', 48, 28, 'Los enlaces de descarga son personales e intransferibles.');
 
   return buildPdf(parts.join('\n'), product.name);
 }

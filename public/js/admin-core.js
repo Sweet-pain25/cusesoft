@@ -720,7 +720,7 @@ export function createAdminController({
       youtubeUrl: $('#prodYoutubeUrl')?.value.trim() || '',
       cover: $('#prodCover')?.value.trim() || '',
       coverPath: $('#prodCoverPath')?.value.trim() || '',
-      accent: $('#prodAccent')?.value || '#8b5cf6',
+      accent: $('#prodAccent')?.value || '#12b47c',
       badge: $('#prodBadge')?.value.trim() || '',
       active: $('#prodActive') ? $('#prodActive').checked : true,
       hasPendingCover: Boolean(editor.pendingCoverFile),
@@ -948,7 +948,7 @@ export function createAdminController({
     $('#prodFileType').value = product?.fileType || 'ZIP';
     $('#prodCover').value = cover;
     if ($('#prodCoverPath')) $('#prodCoverPath').value = coverPath;
-    $('#prodAccent').value = product?.accent || '#8b5cf6';
+    $('#prodAccent').value = product?.accent || '#12b47c';
     $('#prodBadge').value = product?.badge || '';
     $('#prodYoutubeUrl').value = product?.tutorialUrl || product?.youtubeUrl || '';
     $('#prodIncludes').value = (product?.includes || []).join('\n');

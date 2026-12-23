@@ -4,8 +4,8 @@
 
 .admin-body {
   background:
-    radial-gradient(900px 500px at 15% -10%, rgba(124, 58, 237, 0.22), transparent 60%),
-    radial-gradient(700px 400px at 90% 0%, rgba(217, 70, 239, 0.12), transparent 55%),
+    radial-gradient(900px 500px at 15% -10%, rgba(18, 180, 124, 0.22), transparent 60%),
+    radial-gradient(700px 400px at 90% 0%, rgba(95, 214, 171, 0.12), transparent 55%),
     var(--bg);
 }
 
@@ -25,12 +25,6 @@
   gap: 16px;
   padding-bottom: 26px;
   border-bottom: 1px solid var(--border);
-}
-
-.admin-brand-mark {
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
 }
 
 .admin-main {
@@ -173,7 +167,7 @@
 }
 
 .admin-filter.is-active {
-  border-color: rgba(139, 92, 246, 0.45);
+  border-color: rgba(18, 180, 124, 0.45);
   background: var(--primary-soft);
   color: var(--primary-text-soft);
 }
@@ -296,7 +290,7 @@
   z-index: 50;
   max-width: calc(100% - 32px);
   padding: 12px 18px;
-  border: 1px solid rgba(101, 163, 13, 0.35);
+  border: 1px solid rgba(10, 122, 84, 0.35);
   border-radius: 999px;
   background: var(--surface-glass-strong);
   color: var(--accent-text);
@@ -334,7 +328,7 @@
   gap: 12px;
   padding: 12px 14px;
   border-radius: var(--radius-sm);
-  border: 1px dashed rgba(101, 163, 13, 0.45);
+  border: 1px dashed rgba(10, 122, 84, 0.45);
   background: var(--accent-soft);
   color: var(--accent-text);
   font-size: 12px;
@@ -383,7 +377,7 @@
 }
 
 .admin-tab.is-active {
-  border-color: rgba(139, 92, 246, 0.45);
+  border-color: rgba(18, 180, 124, 0.45);
   background: var(--primary-soft);
   color: var(--primary-text-soft);
 }
@@ -670,7 +664,7 @@
 .nav-admin-btn {
   padding: 5px 12px;
   border-radius: 999px;
-  border: 1px solid rgba(139, 92, 246, 0.35);
+  border: 1px solid rgba(18, 180, 124, 0.35);
   background: var(--primary-soft);
   color: var(--primary-text-soft);
   font-size: 13px;
@@ -682,7 +676,7 @@
 .nav-admin-btn.is-active {
   border-color: var(--primary);
   background: var(--primary);
-  color: #fff;
+  color: var(--on-primary);
 }
 
 .admin-view {
@@ -752,7 +746,7 @@
 }
 
 .admin-featured-item:has(input:checked) {
-  border-color: rgba(139, 92, 246, 0.5);
+  border-color: rgba(18, 180, 124, 0.5);
   background: var(--primary-soft);
 }
 
@@ -806,7 +800,7 @@
 }
 
 .admin-alert.is-info {
-  border-color: rgba(139, 92, 246, 0.35);
+  border-color: rgba(18, 180, 124, 0.35);
   background: var(--primary-soft);
   color: var(--primary-text-soft);
 }
@@ -1098,7 +1092,7 @@
   padding: 2px 7px;
   border-radius: 999px;
   background: var(--primary-soft);
-  border: 1px solid rgba(139, 92, 246, 0.35);
+  border: 1px solid rgba(18, 180, 124, 0.35);
   color: var(--primary-text-soft);
   font-size: 10.5px;
   font-weight: 700;
@@ -1244,9 +1238,9 @@
 }
 
 .admin-cover-badge[data-state="pending"] {
-  border-color: rgba(139, 92, 246, 0.55);
+  border-color: rgba(18, 180, 124, 0.55);
   background: var(--primary);
-  color: #fff;
+  color: var(--on-primary);
 }
 
 .admin-cover-meta {

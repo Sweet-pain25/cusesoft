@@ -5,7 +5,7 @@
       document.documentElement.setAttribute('data-theme', t);
       if (t === 'light') {
         var m = document.querySelector('meta[name="theme-color"]');
-        if (m) m.setAttribute('content', '#f7f5fc');
+        if (m) m.setAttribute('content', '#f6faf9');
       }
     }
   } catch (e) {}

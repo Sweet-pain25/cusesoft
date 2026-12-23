@@ -33,7 +33,7 @@ function applyConfig() {
 
   if (config.storeName) {
     document.querySelectorAll('.brand-text').forEach((el) => {
-      el.innerHTML = `${esc(config.storeName)}<span>Store</span>`;
+      el.innerHTML = `${config.storeName === 'CuseSoft' ? 'Cuse<b class="brand-green">Soft</b>' : esc(config.storeName)}<span>Store</span>`;
     });
   }
 
