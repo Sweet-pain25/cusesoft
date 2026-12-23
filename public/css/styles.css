@@ -326,6 +326,12 @@ ol {
   --btn-y: 0px;
 }
 
+.btn svg {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+}
+
 .btn-primary {
   background: linear-gradient(135deg, #12b47c 0%, #2cc992 100%);
   color: #0f1a28;
