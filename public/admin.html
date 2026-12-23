@@ -1,12 +1,7 @@
 <!doctype html>
 <html lang="es">
   <head>
-<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-N4C4CJP3"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-</script>    <meta charset="utf-8">
+    <script src="/js/analytics.js"></script>    <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <title>Administración · CuseSoft</title>
@@ -254,16 +249,16 @@
                     <input class="input" id="setYapePhone" type="text" placeholder="999 999 999">
                   </div>
                   <div class="field">
-                    <label for="setYapeQr">Imagen de QR oficial (opcional)</label>
-                    <input class="input" id="setYapeQr" type="text" placeholder="/assets/yape-qr.png">
+                    <label for="setYapeQr">Imagen de tu QR oficial de Yape</label>
+                    <input class="input" id="setYapeQr" type="text" placeholder="Sube tu QR o pega su dirección">
                     <div class="admin-upload-row">
                       <label class="btn btn-ghost btn-sm admin-upload-btn" for="yapeQrUpload">Subir imagen QR</label>
-                      <input id="yapeQrUpload" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden>
-                      <button class="btn btn-ghost btn-sm" type="button" id="clearYapeQrBtn">Usar QR automático</button>
+                      <input id="yapeQrUpload" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+                      <button class="btn btn-ghost btn-sm" type="button" id="clearYapeQrBtn">Quitar QR</button>
                     </div>
                     <div class="admin-qr-preview" id="yapeQrPreviewBox">
                       <img id="yapeQrPreviewImg" alt="Vista previa del QR de Yape" hidden>
-                      <span id="yapeQrPreviewEmpty">QR automático activo (se genera con el monto de cada pedido).</span>
+                      <span id="yapeQrPreviewEmpty">Sin QR oficial: tus clientes verán tu número de Yape y el monto.</span>
                     </div>
                   </div>
                 </div>

@@ -392,7 +392,7 @@ export async function ensureCoversBucket() {
   return true;
 }
 
-export async function uploadCoverToStorage(buffer, { mime, ext }) {
+export async function uploadCoverToStorage(buffer, { mime, ext }, folder = 'covers') {
   const { url, secretKey, coversBucket } = config.supabase;
   if (!url || !secretKey || !coversBucket) {
     throw new HttpError(503, 'Falta configurar SUPABASE_URL y SUPABASE_SECRET_KEY en el servidor.');
@@ -401,7 +401,7 @@ export async function uploadCoverToStorage(buffer, { mime, ext }) {
   const now = new Date();
   const yyyy = String(now.getUTCFullYear());
   const mm = String(now.getUTCMonth() + 1).padStart(2, '0');
-  const objectPath = `covers/${yyyy}/${mm}/${crypto.randomUUID()}${ext}`;
+  const objectPath = `${folder}/${yyyy}/${mm}/${crypto.randomUUID()}${ext}`;
 
   const doUpload = () =>
     fetch(`${url}/storage/v1/object/${encodeURIComponent(coversBucket)}/${objectPath}`, {
@@ -489,13 +489,22 @@ async function settingsRequest(method = 'GET', body) {
   } catch { throw new HttpError(503, 'No se pudo leer o guardar la configuración en Supabase. Intenta de nuevo.'); }
 }
 
+let settingsHasWhatsapp = true;
+
 export async function readStoreSettings() {
   const row = await settingsRequest();
   if (!row) return null;
+  settingsHasWhatsapp = Object.hasOwn(row, 'whatsapp_phone') && Object.hasOwn(row, 'whatsapp_message');
   return { storeName: row.store_name, supportEmail: row.support_email, requireManualApproval: row.require_manual_approval, yapeName: row.yape_name, yapePhone: row.yape_phone, yapeQrImage: row.yape_qr_image || '', featuredIds: Array.isArray(row.featured_ids) ? row.featured_ids : [], whatsappPhone: row.whatsapp_phone || '', whatsappMessage: row.whatsapp_message || '' };
 }
 
 export async function writeStoreSettings(settings) {
-  const saved = await settingsRequest('POST', { id: 1, store_name: settings.storeName, support_email: settings.supportEmail, require_manual_approval: settings.requireManualApproval, yape_name: settings.yapeName, yape_phone: settings.yapePhone, yape_qr_image: settings.yapeQrImage, featured_ids: settings.featuredIds });
+  if (!settingsHasWhatsapp && settings.whatsappPhone) {
+    throw new HttpError(503, 'No se guardó el número de WhatsApp porque falta una columna en Supabase. Ejecuta supabase/migrations/20261211_whatsapp_settings.sql e intenta de nuevo.');
+  }
+  const whatsapp = settingsHasWhatsapp
+    ? { whatsapp_phone: settings.whatsappPhone || '', whatsapp_message: settings.whatsappMessage || '' }
+    : {};
+  const saved = await settingsRequest('POST', { id: 1, store_name: settings.storeName, support_email: settings.supportEmail, require_manual_approval: settings.requireManualApproval, yape_name: settings.yapeName, yape_phone: settings.yapePhone, yape_qr_image: settings.yapeQrImage, featured_ids: settings.featuredIds, ...whatsapp });
   if (!saved || saved.id !== 1) throw new HttpError(503, 'Supabase no confirmó la configuración.');
 }

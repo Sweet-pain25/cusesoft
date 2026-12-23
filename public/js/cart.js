@@ -84,7 +84,7 @@ export function renderCart() {
   const hint = $('#cartHint');
   if (hint) {
     hint.textContent = state.user
-      ? 'Pago con Yape · Descarga inmediata'
+      ? 'Pago con Yape · Descarga al aprobar tu pago'
       : 'Inicia sesión o crea tu cuenta al pagar. Tu carrito se conserva.';
   }
 
@@ -120,7 +120,7 @@ export function renderCart() {
         <img src="${esc(product.cover)}" alt="Portada de ${esc(product.name)}">
         <div>
           <div class="cart-item-name">${esc(product.name)}</div>
-          <div class="cart-item-meta">${esc(product.fileLabel)} · Descarga inmediata</div>
+          <div class="cart-item-meta">${esc(product.fileLabel)} · Descarga digital</div>
         </div>
         <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
           <span class="cart-item-price">${formatMoney(product.price)}</span>

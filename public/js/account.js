@@ -62,7 +62,9 @@ function orderCard(order) {
   } else if (order.status === 'verifying') {
     actions = `<span class="small muted">Esperando confirmación del pago</span>`;
   } else if (order.status === 'expired') {
-    actions = `<span class="small muted">Genera un pedido nuevo desde el catálogo</span>`;
+    actions = order.acceptsReceipt
+      ? `<button class="btn btn-ghost btn-sm" type="button" data-resume="${esc(order.id)}">Ya pagué, enviar comprobante</button>`
+      : `<span class="small muted">Genera un pedido nuevo desde el catálogo</span>`;
   }
 
   return `

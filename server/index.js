@@ -19,7 +19,7 @@ import {
   updateBirthYear,
   verifyOtp,
 } from './auth.js';
-import { config, filesDir, publicDir } from './config.js';
+import { config, publicDir } from './config.js';
 import { getDb, initializeOrders, initializeUsers, isAdminUser, publicUser, refreshUsers, setUserRole } from './models/db.js';
 import { listOutbox, readOutbox } from './mailer.js';
 import {
@@ -29,6 +29,7 @@ import {
   getOrderForUser,
   listAllOrders,
   listMyOrders,
+  refreshOrderCache,
   rejectOrder,
   resendOrderEmail,
   resolveDownload,
@@ -37,6 +38,7 @@ import {
   createProduct,
   deleteProduct,
   duplicateProduct,
+  ensureFreshProducts,
   getCategories,
   initializeProducts,
   isCoverPathInUse,
@@ -82,10 +84,10 @@ app.use((req, res, next) => {
       "default-src 'self'",
       `img-src 'self' data: blob:${supabaseOrigin ? ` ${supabaseOrigin}` : ''} https:`,
       "style-src 'self' 'unsafe-inline' https://accounts.google.com",
-      "script-src 'self' https://accounts.google.com https://www.gstatic.com",
+      "script-src 'self' https://accounts.google.com https://www.gstatic.com https://www.googletagmanager.com",
       "frame-src https://accounts.google.com https://www.youtube-nocookie.com https://player.vimeo.com",
       "media-src 'self' https:",
-      `connect-src 'self' https://accounts.google.com${supabaseOrigin ? ` ${supabaseOrigin}` : ''}`,
+      `connect-src 'self' https://accounts.google.com https://www.googletagmanager.com https://*.google-analytics.com https://*.google.com${supabaseOrigin ? ` ${supabaseOrigin}` : ''}`,
       "font-src 'self' data:",
       "object-src 'none'",
       "base-uri 'self'",
@@ -120,6 +122,12 @@ const otpVerifyLimiter = createRateLimiter({
   windowMs: 10 * 60 * 1000,
   max: 12,
   key: (req) => `${req.ip}:${emailKey(req)}`,
+});
+// Solo por IP: el correo del cuerpo lo controla quien intenta entrar.
+const adminLoginLimiter = createRateLimiter({
+  windowMs: 10 * 60 * 1000,
+  max: 12,
+  key: (req) => req.ip,
 });
 const orderLimiter = createRateLimiter({
   windowMs: 10 * 60 * 1000,
@@ -193,7 +201,9 @@ app.get('/api/config', async (_req, res) => {
   });
 });
 
-app.get('/api/products', (_req, res) => {
+app.get('/api/products', async (_req, res) => {
+  await ensureFreshProducts();
+  res.setHeader('Cache-Control', 'no-store');
   res.json({ products: listProducts(), categories: getCategories() });
 });
 
@@ -271,7 +281,7 @@ app.patch('/api/auth/profile', requireAuth, async (req, res) => {
 });
 
 app.post('/api/orders', requireAuth, orderLimiter, async (req, res) => {
-  const result = await createOrder(req.user, req.body?.items);
+  const result = await createOrder(req.user, req.body?.items, req.body?.expectedTotal);
   res.status(201).json(result);
 });
 
@@ -288,7 +298,7 @@ app.post('/api/orders/:id/confirm', requireAuth, orderLimiter, async (req, res) 
   res.json(result);
 });
 
-app.post('/api/admin/login', otpVerifyLimiter, (req, res, next) => {
+app.post('/api/admin/login', adminLoginLimiter, (req, res, next) => {
   if (!config.adminToken && !config.adminPassword) {
     return next(
       new HttpError(
@@ -336,34 +346,8 @@ function csvCell(value) {
   return `"${str.replaceAll('"', '""')}"`;
 }
 
-function sanitizeUploadFileName(rawHeader, allowedExts, fallbackPrefix) {
-  let decoded = '';
-  try {
-    decoded = decodeURIComponent(String(rawHeader || '').trim());
-  } catch {
-    decoded = String(rawHeader || '').trim();
-  }
-  const baseName = path.basename(decoded);
-  const ext = path.extname(baseName).toLowerCase();
-  if (!ext || !allowedExts.includes(ext)) {
-    throw new HttpError(
-      400,
-      `Tipo de archivo no permitido (${ext || 'sin extensión'}). Permitidos: ${allowedExts.join(', ')}`,
-      'INVALID_FILE_TYPE',
-    );
-  }
-  const stem = baseName
-    .slice(0, baseName.length - ext.length)
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-zA-Z0-9_-]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 80);
-
-  return `${stem || `${fallbackPrefix}-${Date.now()}`}${ext}`;
-}
-
 app.get('/api/admin/overview', requireAdmin, async (_req, res) => {
+  await refreshUsers();
   const db = getDb();
   const orders = await listAllOrders();
   const products = listAdminProducts();
@@ -656,24 +640,17 @@ app.post(
   '/api/admin/upload/yape-qr',
   requireAdmin,
   express.raw({ type: '*/*', limit: '5mb' }),
-  (req, res) => {
+  async (req, res) => {
     if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
       throw new HttpError(400, 'La imagen del QR está vacía.', 'EMPTY_FILE');
     }
-    const allowed = ['.png', '.jpg', '.jpeg', '.webp', '.svg'];
-    const parsedName = sanitizeUploadFileName(req.get('x-file-name'), allowed, 'yape-qr');
-    const ext = path.extname(parsedName).toLowerCase();
-    const safeName = `yape-qr-${Date.now()}${ext}`;
-    const assetsDir = path.join(publicDir, 'assets');
-    const dest = path.resolve(assetsDir, safeName);
-    if (!dest.startsWith(path.resolve(assetsDir) + path.sep)) {
-      throw new HttpError(400, 'Nombre de imagen inválido.', 'INVALID_FILE_NAME');
+    const detected = detectValidCoverImage(req.body);
+    if (!detected) {
+      throw new HttpError(400, 'Usa una imagen JPEG, PNG o WebP para el QR (máx. 5 MB).', 'INVALID_IMAGE_CONTENT');
     }
-    fs.mkdirSync(assetsDir, { recursive: true });
-    fs.writeFileSync(dest, req.body);
-    res.status(201).json({
-      path: `/assets/${safeName}`,
-    });
+    // En Supabase, no en disco: Vercel no conserva archivos escritos por el servidor.
+    const uploaded = await uploadCoverToStorage(req.body, detected, 'yape-qr');
+    res.status(201).json({ path: uploaded.url });
   },
 );
 
@@ -688,7 +665,7 @@ app.patch('/api/admin/settings', requireAdmin, async (req, res) => {
 });
 
 app.get('/api/admin/users', requireAdmin, async (_req, res) => {
-  await refreshUsers();
+  await Promise.all([refreshUsers(), refreshOrderCache()]);
   const db = getDb();
   const ordersByUser = new Map();
   for (const order of db.orders) {
@@ -783,7 +760,8 @@ if (config.devMode || process.env.ALLOW_DEV_OUTBOX === 'true') {
   });
 }
 
-function renderHome(_req, res) {
+async function renderHome(_req, res) {
+  await ensureFreshProducts();
   const html = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf8');
   res.setHeader('Cache-Control', 'no-cache');
   return res.type('html').send(html.replace('</head>', `${buildHomeSeo(listProducts())}</head>`));
@@ -836,7 +814,7 @@ app.use((error, _req, res, _next) => {
   const details = error.details && typeof error.details === 'object' ? error.details : {};
   res.status(status).json({
     error: status >= 500 && !error.status ? 'Ocurrió un error inesperado. Intenta de nuevo.' : error.message,
-    code: details.code || error.code || null,
+    code: details.code || (typeof error.details === 'string' ? error.details : null) || error.code || null,
     ...details,
   });
 });

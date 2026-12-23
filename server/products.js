@@ -62,7 +62,38 @@ export async function initializeProducts() {
 export async function refreshProducts() {
   const remote = await listRemoteProducts();
   replaceCatalogInMemory(remote);
+  refreshedAt = Date.now();
   return products;
+}
+
+const CATALOG_TTL_MS = 10_000;
+let refreshedAt = 0;
+let refreshing = null;
+
+// Páginas públicas: recoge cambios hechos desde otra instancia sin consultar Supabase en cada visita.
+export async function ensureFreshProducts() {
+  if (Date.now() - refreshedAt < CATALOG_TTL_MS) return;
+  refreshing ??= refreshProducts().finally(() => { refreshing = null; });
+  try {
+    await refreshing;
+  } catch (error) {
+    console.warn('[products] Se muestra el último catálogo conocido:', error.message);
+  }
+}
+
+// La lista pudo recargarse durante una escritura: se ubica por id, nunca por posición previa.
+function rememberProduct(saved) {
+  const index = products.findIndex((product) => product.id === saved.id);
+  if (index === -1) products.push(saved);
+  else products[index] = saved;
+  byId.set(saved.id, saved);
+}
+
+async function findForEdit(id) {
+  if (!byId.has(id)) await refreshProducts();
+  const product = byId.get(id);
+  if (!product) throw new HttpError(404, 'Producto no encontrado.', 'PRODUCT_NOT_FOUND');
+  return product;
 }
 
 function isCoverPathShared(coverPath, excludeProductId = null) {
@@ -159,9 +190,6 @@ export function listProducts() {
         cover: productCover(product),
         accent: product.accent || '#8b5cf6',
         includes: product.includes || [],
-        rating: product.rating || 5,
-        reviews: product.reviews || 0,
-        sales: product.sales || 0,
         badge: product.badge || null,
         fileLabel: info.label,
       };
@@ -331,16 +359,12 @@ export async function createProduct(data) {
   };
 
   const saved = await createRemoteProduct(product);
-  products.push(saved);
-  byId.set(saved.id, saved);
+  rememberProduct(saved);
   return listAdminProducts().find((item) => item.id === saved.id);
 }
 
 export async function updateProduct(id, patch) {
-  const product = byId.get(id);
-  if (!product) {
-    throw new HttpError(404, 'Producto no encontrado.', 'PRODUCT_NOT_FOUND');
-  }
+  const product = await findForEdit(id);
   const clean = validateProductPayload(patch, { isNew: false, existingPrice: product.price });
   const previousCoverPath = product.coverPath || extractStorageCoverPath(product.cover);
 
@@ -372,8 +396,7 @@ export async function updateProduct(id, patch) {
     ? await patchRemoteProduct(id, remotePatch)
     : product;
 
-  Object.assign(product, saved);
-  delete product.youtubeUrl;
+  rememberProduct(saved);
 
   const nextCoverPath = saved.coverPath || extractStorageCoverPath(saved.cover);
   if (previousCoverPath && previousCoverPath !== nextCoverPath && !isCoverPathShared(previousCoverPath, saved.id)) {
@@ -388,10 +411,7 @@ export async function updateProduct(id, patch) {
 }
 
 export async function duplicateProduct(id) {
-  const source = byId.get(id);
-  if (!source) {
-    throw new HttpError(404, 'Producto no encontrado.', 'PRODUCT_NOT_FOUND');
-  }
+  const source = await findForEdit(id);
   const baseId = slugify(`${source.id}-copia`) || `producto-copia-${Date.now()}`;
   let newId = baseId;
   let counter = 2;
@@ -413,8 +433,7 @@ export async function duplicateProduct(id) {
   delete clone.youtubeUrl;
 
   const saved = await createRemoteProduct(clone);
-  products.push(saved);
-  byId.set(saved.id, saved);
+  rememberProduct(saved);
   return listAdminProducts().find((item) => item.id === saved.id);
 }
 
@@ -426,7 +445,7 @@ export async function incrementProductSales(productIds) {
     const nextSales = (Number(product.sales) || 0) + 1;
     try {
       const saved = await patchRemoteProduct(id, { sales: nextSales });
-      Object.assign(product, saved);
+      rememberProduct(saved);
     } catch (error) {
       console.warn('[products] No se pudo incrementar ventas en Supabase:', error.message);
     }
@@ -434,15 +453,12 @@ export async function incrementProductSales(productIds) {
 }
 
 export async function deleteProduct(id) {
-  const index = products.findIndex((item) => item.id === id);
-  if (index === -1) {
-    throw new HttpError(404, 'Producto no encontrado.', 'PRODUCT_NOT_FOUND');
-  }
-  const target = products[index];
+  const target = await findForEdit(id);
   const oldCoverPath = target.coverPath || extractStorageCoverPath(target.cover);
 
   await deleteRemoteProduct(target.id);
-  products.splice(index, 1);
+  const index = products.findIndex((item) => item.id === target.id);
+  if (index !== -1) products.splice(index, 1);
   byId.delete(target.id);
 
   if (oldCoverPath && !isCoverPathShared(oldCoverPath, target.id)) {

@@ -62,6 +62,8 @@ export const config = {
     maxPerHour: 6,
   },
   orderTtlMs: 30 * 60 * 1000,
+  // Plazo extra para enviar el comprobante de un pago hecho a tiempo.
+  lateReceiptMs: 24 * 60 * 60 * 1000,
   downloadTtlMs: 7 * 24 * 60 * 60 * 1000,
   googleClientId: process.env.GOOGLE_CLIENT_ID || '',
   supabase: {

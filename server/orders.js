@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import QRCode from 'qrcode';
 import { config } from './config.js';
-import { getDb } from './models/db.js';
+import { getDb, refreshUsers } from './models/db.js';
 import { purchaseEmail } from './emails.js';
 import { sendMail } from './mailer.js';
 import { getProduct, incrementProductSales, productFilePath, refreshProducts } from './products.js';
@@ -10,6 +10,13 @@ import { HttpError, money, orderCode, signPayload, verifyPayload } from './util.
 
 import { readOrder, readOrders, storeOrder, signedDownload } from './delivery.js';
 import { findRemoteUser } from './supabase.js';
+
+export function acceptsReceipt(order) {
+  // Un pedido vencido con número de operación ya fue revisado y rechazado.
+  return order.status === 'pending' || (order.status === 'expired' && !order.operationCode)
+    ? Date.now() < order.expiresAt + config.lateReceiptMs
+    : false;
+}
 
 export async function refreshOrderCache() { getDb().orders = await readOrders(); }
 
@@ -49,6 +56,7 @@ function publicOrder(order, { withQr = false } = {}) {
     paidAt: order.paidAt,
     operationCode: order.operationCode,
     hasReceipt: Boolean(order.receiptPath),
+    acceptsReceipt: acceptsReceipt(order),
     ...(withQr && order.status === 'pending' ? { qrPayload: order.qrPayload } : {}),
   };
 }
@@ -93,7 +101,7 @@ function uniqueOrderCode() {
   return `CS-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
 }
 
-export async function createOrder(user, productIds) {
+export async function createOrder(user, productIds, expectedTotal) {
   await refreshOrderCache();
   if (!Array.isArray(productIds) || productIds.length === 0) {
     throw new HttpError(400, 'Tu carrito está vacío.', 'EMPTY_CART');
@@ -110,6 +118,9 @@ export async function createOrder(user, productIds) {
   });
 
   const total = money(items.reduce((sum, item) => sum + item.price, 0));
+  if (expectedTotal !== undefined && Number(expectedTotal) !== total) {
+    throw new HttpError(409, 'El precio de tu carrito cambió. Revisa el nuevo total antes de pagar.', 'PRICE_CHANGED');
+  }
   const now = Date.now();
   const code = uniqueOrderCode();
 
@@ -199,9 +210,8 @@ export async function confirmOrder(user, orderId, rawOperationCode) {
       emailSent: null,
     };
   }
-  if (markExpired(order)) {
-    await storeOrder(order, 'pending');
-    throw new HttpError(409, 'El tiempo para pagar este pedido expiró. Genera uno nuevo.', 'ORDER_EXPIRED');
+  if (!acceptsReceipt(order)) {
+    throw new HttpError(409, 'Este pedido ya no admite comprobantes. Si ya pagaste, escríbenos a soporte.', 'ORDER_EXPIRED');
   }
 
   if (!order.receiptPath) throw new HttpError(400, 'Adjunta el comprobante de pago antes de continuar.', 'RECEIPT_REQUIRED');
@@ -232,11 +242,12 @@ export async function confirmOrder(user, orderId, rawOperationCode) {
     );
   }
 
+  const previousStatus = order.status;
   order.operationCode = operationCode;
 
   if (config.requireManualApproval || order.receiptPath) {
     order.status = 'verifying';
-    await storeOrder(order, 'pending');
+    await storeOrder(order, previousStatus);
     return { order: publicOrder(order), links: [], pendingApproval: true, emailSent: null };
   }
 
@@ -244,14 +255,12 @@ export async function confirmOrder(user, orderId, rawOperationCode) {
 }
 
 export async function listMyOrders(userId) {
-  getDb().orders = await readOrders(userId);
-  const db = getDb();
-  let changed = false;
-  const orders = db.orders
+  // No se guarda en la caché compartida: solo contiene los pedidos de este usuario.
+  const orders = (await readOrders(userId))
     .filter((order) => order.userId === userId)
     .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
     .map((order) => {
-      if (markExpired(order)) changed = true;
+      markExpired(order);
       return {
         ...publicOrder(order),
         links: order.status === 'paid' ? buildLinks(order) : [],
@@ -271,11 +280,14 @@ function orderOwner(db, order) {
 export async function listAllOrders() {
   await refreshOrderCache();
   const db = getDb();
-  let changed = false;
-  const orders = [...db.orders]
+  const all = [...db.orders];
+  // Otra instancia pudo registrar compradores que esta todavía no conoce.
+  const known = new Set(db.users.map((user) => user.id));
+  if (all.some((order) => !known.has(order.userId))) await refreshUsers();
+  const orders = all
     .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
     .map((order) => {
-      if (markExpired(order)) changed = true;
+      markExpired(order);
       return {
         ...publicOrder(order),
         user: orderOwner(db, order),
@@ -292,25 +304,24 @@ export async function approveOrder(orderId, { operationCode: rawOperationCode } 
   const order = db.orders.find((candidate) => candidate.id === orderId);
   if (!order) throw new HttpError(404, 'No encontramos este pedido.', 'ORDER_NOT_FOUND');
 
-  const owner = orderOwner(db, order);
   if (order.status === 'paid') {
     return {
       order: publicOrder(order),
       links: buildLinks(order),
-      user: owner,
+      user: orderOwner(db, order),
       alreadyPaid: true,
       emailSent: null,
     };
   }
-  if (!['verifying', 'pending'].includes(order.status)) {
+  if (!['verifying', 'pending', 'expired'].includes(order.status)) {
     throw new HttpError(
       409,
-      'Solo se pueden aprobar pedidos pendientes o en verificación.',
+      'Solo se pueden aprobar pedidos pendientes, en verificación o vencidos.',
       'ORDER_NOT_APPROVABLE',
     );
   }
 
-  if (order.status === 'pending') {
+  if (order.status !== 'verifying') {
     const cleanedOp = String(rawOperationCode || '')
       .trim()
       .replace(/[\s-]/g, '')
@@ -346,7 +357,7 @@ export async function approveOrder(orderId, { operationCode: rawOperationCode } 
   if (!user) throw new HttpError(404, 'No encontramos al comprador de este pedido.', 'ORDER_USER_MISSING');
 
   const result = await deliverPaidOrder(user, order);
-  return { ...result, user: owner };
+  return { ...result, user: { name: [user.name, user.lastName].filter(Boolean).join(' '), email: user.email } };
 }
 
 export async function resendOrderEmail(orderId) {

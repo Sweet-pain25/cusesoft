@@ -1,7 +1,7 @@
 import { tutorialMarkup } from './tutorial.js';
 import { api } from './api.js';
 import { openAuth } from './auth.js';
-import { cartItems, cartTotal, clearCart, formatMoney, state } from './state.js';
+import { cartItems, cartTotal, formatMoney, removeFromCart, setCatalog, state } from './state.js';
 import { $, closeModal, esc, icons, openModal, toast } from './ui.js';
 
 const view = {
@@ -16,6 +16,11 @@ const view = {
   error: '',
   timer: null,
 };
+
+function removeOrderedItems(order) {
+  // Solo lo comprado: el carrito puede tener otros productos.
+  for (const item of order?.items || []) removeFromCart(item.productId);
+}
 
 function stopTimer() {
   if (view.timer) {
@@ -84,7 +89,7 @@ function summaryView() {
     <div class="modal-head">
       <span class="eyebrow">Checkout</span>
       <h2 id="checkoutModalTitle">Revisa tu pedido</h2>
-      <p>Pagarás con Yape. Al continuar generaremos un QR único con el monto exacto de tu compra.</p>
+      <p>Pagarás con Yape. Al continuar verás los datos de pago y el monto exacto.</p>
     </div>
     ${stepper(1)}
     <div class="checkout-grid">
@@ -97,13 +102,13 @@ function summaryView() {
         <div class="pay-instructions">
           <h3>Qué pasará al continuar</h3>
           <ol>
-            <li>Generamos un QR de Yape con el monto exacto y un código de pedido.</li>
-            <li>Escaneas el QR o yapeas al número indicado y guardas tu número de operación.</li>
+            <li>Creamos tu pedido y te mostramos los datos de Yape.</li>
+            <li>Yapeas el monto exacto y guardas tu número de operación.</li>
             <li>Ingresas el código de operación y adjuntas tu comprobante. Habilitamos las descargas al aprobar el pago.</li>
           </ol>
         </div>
         <button class="btn btn-primary btn-block btn-lg" type="button" id="startPaymentBtn">
-          Generar QR de Yape ${icons.arrow}
+          Continuar al pago ${icons.arrow}
         </button>
         <p class="form-note">Pago directo a ${esc(state.config?.yape?.name || 'CuseSoft')} · Sin comisiones extra</p>
       </div>
@@ -113,30 +118,30 @@ function summaryView() {
 function payView() {
   const order = view.order;
   const qr = view.qr;
+  const hasQr = !qr.generated;
   const expired = view.expired || order.expiresAt < Date.now();
   return `
     <div class="modal-head">
       <span class="eyebrow">Paso 2 de 3</span>
       <h2 id="checkoutModalTitle">Paga con Yape</h2>
-      <p>Escanea el QR desde la app de Yape y paga el monto exacto. Luego ingresa el número de operación.</p>
+      <p>${hasQr ? 'Escanea el QR desde la app de Yape' : 'Yapea al número indicado'} y paga el monto exacto. Luego ingresa el número de operación.</p>
     </div>
     ${stepper(2)}
     <div class="checkout-grid">
       <div class="qr-card">
-        <div class="qr-frame"><img src="${esc(qr.image)}" alt="QR de Yape para el pedido ${esc(order.code)}"></div>
+        ${hasQr ? `<div class="qr-frame"><img src="${esc(qr.image)}" alt="QR de Yape de ${esc(qr.merchant.name)}"></div>` : ''}
         <div class="qr-amount"><span>Monto a pagar</span>${formatMoney(order.total)}</div>
         <div class="qr-owner">Yapea a <strong>${esc(qr.merchant.name)}</strong></div>
         <div class="qr-phone">${icons.user}<span>${esc(qr.merchant.phone)}</span></div>
         <div class="qr-owner" style="margin-top:10px;">Pedido <span class="order-chip">${esc(order.code)}</span></div>
-        ${qr.generated && state.config?.devMode ? `<p class="qr-dev-note">QR de demostración. Para cobrar de verdad, configura <strong>YAPE_QR_IMAGE</strong> con la imagen de tu QR oficial de Yape.</p>` : ''}
       </div>
       <div class="checkout-side">
         ${orderSummary(order.items, order.total)}
         <div class="pay-instructions">
           <h3>Cómo completar el pago</h3>
           <ol>
-            <li>Abre Yape, toca el ícono de escanear y apunta al QR.</li>
-            <li><span>Verifica que el monto sea <strong>${formatMoney(order.total)}</strong> y confirma el pago.</span></li>
+            <li>${hasQr ? 'Abre Yape, toca el ícono de escanear y apunta al QR.' : `Abre Yape y busca el número ${esc(qr.merchant.phone)}.`}</li>
+            <li><span>Escribe el monto de <strong>${formatMoney(order.total)}</strong> y confirma el pago.</span></li>
             <li>Copia el número de operación del comprobante y vuelve aquí.</li>
           </ol>
         </div>
@@ -144,13 +149,13 @@ function payView() {
           <span class="timer" id="payTimer">${expired ? 'Expirado' : formatClock(order.expiresAt - Date.now())}</span>
           <span class="order-chip">${esc(order.code)}</span>
         </div>
-        ${expired ? `<div class="form-error" id="payExpired" role="alert">El tiempo para pagar este pedido terminó. Genera un QR nuevo para continuar.</div>` : ''}
+        <div class="form-error" id="payExpired" role="alert" ${expired ? '' : 'hidden'}>El tiempo para pagar terminó. Si ya pagaste, envía tu comprobante; si no, genera un pedido nuevo.</div>
         <div class="form-error" id="payError" role="alert" ${view.error ? '' : 'hidden'}>${esc(view.error)}</div>
         <div class="checkout-actions">
-          <button class="btn btn-primary btn-block" type="button" id="goConfirmBtn" ${expired ? 'disabled' : ''}>
+          <button class="btn btn-primary btn-block" type="button" id="goConfirmBtn">
             Ya pagué, ingresar código
           </button>
-          <button class="btn btn-ghost btn-block" type="button" id="newQrBtn">Generar un QR nuevo</button>
+          <button class="btn btn-ghost btn-block" type="button" id="newQrBtn">Generar un pedido nuevo</button>
         </div>
         <p class="form-note">No compartas tu código de operación con nadie.</p>
       </div>
@@ -171,7 +176,7 @@ function confirmView() {
         ${orderSummary(order.items, order.total)}
         <div class="detail-note">${icons.lock}<span>Por seguridad, cada número de operación se acepta una sola vez y queda asociado a tu pedido <strong>${esc(order.code)}</strong>.</span></div>
         <div class="pay-meta">
-          <span class="timer" id="confirmTimer">${formatClock(order.expiresAt - Date.now())}</span>
+          <span class="timer" id="confirmTimer">${order.expiresAt > Date.now() ? formatClock(order.expiresAt - Date.now()) : 'Pago fuera de plazo'}</span>
           <span class="order-chip">${esc(order.code)}</span>
         </div>
       </div>
@@ -190,7 +195,7 @@ function confirmView() {
           <div class="form-error" id="payError" role="alert" ${view.error ? '' : 'hidden'}>${esc(view.error)}</div>
           <button class="btn btn-primary btn-block btn-lg" type="submit" id="confirmPayBtn">Enviar pago para revisión</button>
         </form>
-        <button class="link-btn" type="button" data-back-pay style="align-self:center;">← Volver al QR</button>
+        ${view.qr ? '<button class="link-btn" type="button" data-back-pay style="align-self:center;">← Volver a los datos de pago</button>' : ''}
       </div>
     </div>`;
 }
@@ -259,7 +264,7 @@ function expiredView() {
     <div class="success-wrap">
       <span class="success-ico" style="background:rgba(251,191,36,.1);border-color:rgba(251,191,36,.3);color:#fcd34d;box-shadow:none;" aria-hidden="true">${icons.clock}</span>
       <h2 id="checkoutModalTitle">Este pedido expiró</h2>
-      <p>El plazo de 30 minutos para pagar terminó. Puedes volver al catálogo y generar un pedido nuevo.</p>
+      <p>El plazo para este pedido terminó. Si ya pagaste, escríbenos a ${esc(state.config?.supportEmail || 'soporte')} con tu comprobante; si no, genera un pedido nuevo.</p>
       <div class="success-actions" style="margin-top:20px;">
         <button class="btn btn-primary" type="button" id="continueShoppingBtn">Volver al catálogo</button>
         <button class="btn btn-ghost" type="button" id="goAccountBtn">Ir a mis compras</button>
@@ -326,13 +331,6 @@ function startTimer() {
     if (left <= 0) {
       stopTimer();
       view.expired = true;
-      const button = $('#goConfirmBtn');
-      if (button) {
-        button.disabled = true;
-        button.textContent = 'Tiempo agotado';
-      }
-      const confirmButton = $('#confirmPayBtn');
-      if (confirmButton) confirmButton.disabled = true;
       const banner = $('#payExpired');
       if (banner) banner.hidden = false;
     }
@@ -383,22 +381,27 @@ async function startPayment() {
   view.busy = true;
   view.error = '';
   const button = $('#startPaymentBtn') || $('#newQrBtn');
-  setBusy(button, true, 'Generando QR...');
+  setBusy(button, true, 'Creando pedido...');
 
   try {
-    const data = await api.createOrder(state.cart);
+    const data = await api.createOrder(state.cart, cartTotal());
     view.order = data.order;
     view.qr = data.qr;
     view.links = [];
     view.expired = false;
     view.step = 'pay';
     render();
-    toast('QR generado. Escanéalo desde Yape.', 'success', 'Pago listo');
+    toast('Pedido creado. Ya puedes yapear.', 'success', 'Pago listo');
   } catch (error) {
     if (error.status === 401) {
       closeModal('checkoutModal');
       openAuth({ intent: 'checkout' });
       return;
+    }
+    if (error.code === 'PRICE_CHANGED' || error.code === 'PRODUCT_UNAVAILABLE') {
+      const catalog = await api.products().catch(() => null);
+      if (catalog) setCatalog(catalog);
+      view.step = 'summary';
     }
     view.error = error.message;
     if (view.step === 'pay') {
@@ -442,6 +445,7 @@ async function confirmPayment() {
 
     if (result.pendingApproval) {
       view.step = 'verifying';
+      removeOrderedItems(view.order);
       render();
       return;
     }
@@ -451,7 +455,7 @@ async function confirmPayment() {
     view.emailError = result.emailError || null;
     view.step = 'success';
     stopTimer();
-    clearCart();
+    removeOrderedItems(view.order);
     render();
 
     if (result.alreadyPaid) {
@@ -466,8 +470,7 @@ async function confirmPayment() {
       return;
     }
     if (error.code === 'ORDER_EXPIRED') {
-      view.expired = true;
-      view.step = 'pay';
+      view.step = 'expired';
       view.error = error.message;
       render();
       toast(error.message, 'error');
@@ -552,7 +555,7 @@ export async function openCheckoutWithOrder(orderId) {
 
     if (data.order.status === 'paid') view.step = 'success';
     else if (data.order.status === 'verifying') view.step = 'verifying';
-    else if (data.order.status === 'expired') view.step = 'expired';
+    else if (data.order.status === 'expired') view.step = data.order.acceptsReceipt ? 'confirm' : 'expired';
     else view.step = 'pay';
 
     render();

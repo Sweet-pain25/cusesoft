@@ -2,10 +2,13 @@ import { Router } from 'express';
 import crypto from 'node:crypto';
 import { config } from '../config.js';
 import { HttpError, signPayload, verifyPayload } from '../util.js';
+import { acceptsReceipt } from '../orders.js';
 import { readOrder, storeOrder, signedUpload, signedDownload, inspectPrivateObject } from '../delivery.js';
 
 const DOWNLOAD_EXTS = new Set(['zip','rar','7z','pdf','epub','mp3','wav','mp4','fig','svg','png','jpg','jpeg','webp','txt','csv','xlsx','docx','pptx']);
 const RECEIPT_TYPES = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', pdf: 'application/pdf' };
+// Un administrador puede entrar solo con el panel, sin cuenta de tienda.
+const actorId = (req) => req.user?.id || `admin:${req.adminUser}`;
 function assertId(id) { if (!/^[a-f0-9-]{36}$/i.test(id)) throw new HttpError(400, 'Identificador inválido.'); }
 async function ownedOrder(req, admin = false) {
   assertId(req.params.id);
@@ -32,7 +35,7 @@ async function verifyUploaded(ticket) {
 }
 function readTicket(req, kind) {
   const ticket = verifyPayload(req.body?.ticket, config.sessionSecret);
-  if (!ticket || ticket.kind !== kind || ticket.userId !== req.user.id || (kind === 'receipt' && ticket.orderId !== req.params.id)) throw new HttpError(403, 'La autorización de subida no es válida o expiró.');
+  if (!ticket || ticket.kind !== kind || ticket.userId !== actorId(req) || (kind === 'receipt' && ticket.orderId !== req.params.id)) throw new HttpError(403, 'La autorización de subida no es válida o expiró.');
   return ticket;
 }
 export default function createDeliveryRoutes({ requireAdmin, requireAuth }) {
@@ -45,11 +48,11 @@ export default function createDeliveryRoutes({ requireAdmin, requireAuth }) {
     if (!fileName || !(kind === 'receipt' ? RECEIPT_TYPES[ext] : DOWNLOAD_EXTS.has(ext)) || !Number.isInteger(size) || size <= 0 || size > max) throw new HttpError(400, kind === 'receipt' ? 'Sube un comprobante JPEG, PNG, WebP o PDF de hasta 5 MB.' : 'Archivo no permitido o mayor de 50 MB.');
     if (kind === 'receipt') {
       const order = await ownedOrder(req);
-      if (order.status !== 'pending' || order.expiresAt < Date.now()) throw new HttpError(409, 'El pedido ya no admite comprobantes.');
+      if (!acceptsReceipt(order)) throw new HttpError(409, 'El pedido ya no admite comprobantes.');
     }
     const bucket = kind === 'receipt' ? 'payment-receipts' : 'product-files';
     const objectPath = (kind === 'receipt' ? req.user.id + '/' + req.params.id : 'downloads') + '/' + crypto.randomUUID() + '/' + fileName;
-    const ticket = { kind, userId: req.user.id, orderId: kind === 'receipt' ? req.params.id : null, bucket, path: objectPath, fileName, ext, size, exp: Date.now() + 30 * 60 * 1000 };
+    const ticket = { kind, userId: actorId(req), orderId: kind === 'receipt' ? req.params.id : null, bucket, path: objectPath, fileName, ext, size, exp: Date.now() + 30 * 60 * 1000 };
     const uploadUrl = await signedUpload(bucket, objectPath);
     res.json({ uploadUrl, ticket: signPayload(ticket, config.sessionSecret), contentType: kind === 'receipt' ? RECEIPT_TYPES[ext] : 'application/octet-stream' });
   }
@@ -61,9 +64,9 @@ export default function createDeliveryRoutes({ requireAdmin, requireAuth }) {
   router.post('/api/orders/:id/receipt/authorize', requireAuth, (req, res) => authorizeUpload(req, res, 'receipt'));
   router.post('/api/orders/:id/receipt/complete', requireAuth, async (req, res) => {
     const order = await ownedOrder(req);
-    if (order.status !== 'pending' || order.expiresAt < Date.now()) throw new HttpError(409, 'El pedido ya no admite comprobantes.');
+    if (!acceptsReceipt(order)) throw new HttpError(409, 'El pedido ya no admite comprobantes.');
     const ticket = readTicket(req, 'receipt'); await verifyUploaded(ticket);
-    order.receiptPath = ticket.path; await storeOrder(order, 'pending');
+    order.receiptPath = ticket.path; await storeOrder(order, order.status);
     res.json({ ok: true, hasReceipt: true });
   });
   router.get('/api/admin/orders/:id/receipt', requireAdmin, async (req, res) => {

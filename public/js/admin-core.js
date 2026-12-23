@@ -371,6 +371,11 @@ export function createAdminController({
               <button class="btn btn-primary btn-sm" type="button" data-approve-pending="${esc(order.id)}">Confirmar pago</button>
               <button class="btn btn-danger btn-sm" type="button" data-reject="${esc(order.id)}">Marcar vencido</button>
             </div>`;
+        } else if (order.status === 'expired') {
+          actions = `
+            <div class="admin-order-btn-group">
+              <button class="btn btn-ghost btn-sm" type="button" data-approve-pending="${esc(order.id)}">Confirmar pago</button>
+            </div>`;
         } else if (order.status === 'paid') {
           actions = `
             <div class="admin-order-btn-group">

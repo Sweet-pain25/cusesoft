@@ -112,6 +112,7 @@ public/
   index.html         Tienda y panel integrado
   admin.html         Panel independiente
   js/admin-core.js   Lógica compartida del panel
+  js/analytics.js    Google Tag Manager
   css/               Estilos
 supabase/
   schema.sql
@@ -178,13 +179,13 @@ Ejecuta supabase/migrations/20261128_private_delivery.sql después de las migrac
 
 El panel sube los archivos directamente a Storage con autorización temporal emitida por el backend administrador; Vercel no recibe los bytes. Los ZIP se verifican por firma básica de archivo; esto no es un análisis antivirus ni una validación del contenido del software. Guarda el producto después de subir para asociar el archivo. Los archivos subidos sin guardar el producto quedan privados y pueden retirarse desde Storage si ya no se necesitan.
 
-El comprador adjunta una imagen o PDF del comprobante y el código de operación. El pedido pasa a verificación; el administrador usa Ver comprobante y aprueba o rechaza. Subir una captura no verifica el pago bancario automáticamente. Las descargas solo se emiten para productos incluidos en pedidos pagados, mediante enlaces temporales de Storage. Los archivos no se sirven como públicos.
+El comprador adjunta una imagen o PDF del comprobante y el código de operación. El pedido pasa a verificación; el administrador usa Ver comprobante y aprueba o rechaza. Subir una captura no verifica el pago bancario automáticamente. Si el pedido venció, el comprador puede enviar su comprobante hasta 24 horas después, y el administrador puede confirmar un pedido vencido. El QR oficial de Yape se sube desde el panel y se guarda en Storage. Las descargas solo se emiten para productos incluidos en pedidos pagados, mediante enlaces temporales de Storage. Los archivos no se sirven como públicos.
 
 Los pedidos y sus líneas se conservan juntos en orders.items_snapshot, evitando escrituras parciales al crear la compra. Los registros heredados de order_items continúan siendo legibles. Las actualizaciones de estado comprueban el estado anterior en la base de datos. Los pedidos locales heredados se migran al arrancar.
 
 Los enlaces HTTPS de YouTube y Vimeo se reproducen dentro de Mis compras y del pago confirmado. También se admiten MP4/WebM HTTPS con reproductor nativo. Si el proveedor impide incrustar su video, debe corregirse en el proveedor. No alojes MP4 privados en el bucket público de portadas. Los videos externos no incorporan DRM.
 
-Pruebas: node --test tests/private-delivery.test.mjs. La prueba usa datos simulados y HTTP local; no envía correos ni modifica pagos reales.
+Pruebas: npm test. Usan datos simulados y HTTP local; no envían correos ni modifican pagos reales.
 
 
 ## Activación en Vercel y Resend

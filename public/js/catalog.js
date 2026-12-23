@@ -67,10 +67,6 @@ function productCard(product) {
           <button class="product-link" type="button" data-product="${esc(product.id)}">${esc(product.name)}</button>
         </h3>
         <p class="product-tagline">${esc(product.tagline)}</p>
-        <div class="product-rating">
-          <span class="stars" aria-hidden="true">★★★★★</span>
-          <span>${Number(product.rating).toFixed(1)} · ${product.reviews} reseñas</span>
-        </div>
         <div class="product-foot">
           <div class="price">
             <strong>${formatMoney(product.price)}</strong>
@@ -125,7 +121,7 @@ function openProduct(productId) {
           ${product.compareAt ? `<s>${formatMoney(product.compareAt)}</s>` : ''}
         </div>
         <div class="product-detail-meta">
-          <span class="meta-pill">${icons.download} Descarga inmediata</span>
+          <span class="meta-pill">${icons.download} Descarga al aprobar tu pago</span>
           <span class="meta-pill">${icons.play} Video de instrucciones</span>
           <span class="meta-pill">${icons.shield} Pago con Yape</span>
           <span class="meta-pill">${icons.clock} Link válido 7 días</span>

@@ -91,8 +91,13 @@ export function money(value) {
 
 export function createRateLimiter({ windowMs, max, key = (req) => req.ip }) {
   const hits = new Map();
+  let nextSweep = 0;
   return function rateLimit(req, res, next) {
     const now = Date.now();
+    if (now >= nextSweep) {
+      nextSweep = now + windowMs;
+      for (const [id, entry] of hits) if (entry.resetAt <= now) hits.delete(id);
+    }
     const bucketKey = key(req);
     const entry = hits.get(bucketKey);
     if (!entry || entry.resetAt <= now) {

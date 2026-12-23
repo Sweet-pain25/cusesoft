@@ -24,7 +24,7 @@ function layout({ preheader, heading, body }) {
       <tr><td style="padding:24px 32px 32px 32px;">
         <hr style="border:none;border-top:1px solid #ece7f8;margin:0 0 18px 0;">
         <p style="margin:0;font-size:12px;line-height:1.6;color:#8b81a8;">
-          ${escapeHtml(brand)} · Productos digitales con entrega inmediata.<br>
+          ${escapeHtml(brand)} · Productos digitales con entrega por correo.<br>
           ¿Necesitas ayuda? Escríbenos a <a href="mailto:${escapeHtml(config.supportEmail)}" style="color:#7c3aed;text-decoration:none;">${escapeHtml(config.supportEmail)}</a>
         </p>
       </td></tr>
@@ -71,7 +71,7 @@ export function purchaseEmail({ user, order, links }) {
           <div style="font-size:15px;font-weight:700;color:#241442;margin-bottom:4px;">${escapeHtml(link.name)}</div>
           <div style="font-size:12px;color:#8b81a8;margin-bottom:14px;">${escapeHtml(link.fileLabel || 'Archivo digital')} · Pedido ${escapeHtml(order.code)}</div>
           <a href="${escapeHtml(link.downloadUrl)}" style="display:inline-block;background-color:#6d28d9;background-image:linear-gradient(135deg,#6d28d9,#c026d3);color:#ffffff;font-size:13px;font-weight:700;text-decoration:none;padding:11px 18px;border-radius:9px;margin:0 8px 8px 0;">Descargar producto</a>
-          <a href="${escapeHtml(link.tutorialUrl)}" style="display:inline-block;background-color:#f5f1ff;color:#6d28d9;font-size:13px;font-weight:700;text-decoration:none;padding:11px 18px;border-radius:9px;border:1px solid #ddd2f7;">Ver video de instrucciones</a>
+          ${link.tutorialUrl ? `<a href="${escapeHtml(link.tutorialUrl)}" style="display:inline-block;background-color:#f5f1ff;color:#6d28d9;font-size:13px;font-weight:700;text-decoration:none;padding:11px 18px;border-radius:9px;border:1px solid #ddd2f7;">Ver video de instrucciones</a>` : ''}
         </td>
       </tr>`,
     )
@@ -99,7 +99,7 @@ export function purchaseEmail({ user, order, links }) {
     subject: `Tu compra ${order.code} está lista · ${brand}`,
     html,
     text: `¡Gracias por tu compra, ${user.name}!\n\nPedido ${order.code} · S/ ${order.total.toFixed(2)}\n\nDescargas:\n${links
-      .map((link) => `- ${link.name}: ${link.downloadUrl}\n  Instrucciones: ${link.tutorialUrl}`)
+      .map((link) => `- ${link.name}: ${link.downloadUrl}${link.tutorialUrl ? `\n  Instrucciones: ${link.tutorialUrl}` : ''}`)
       .join('\n')}\n\nLos enlaces vencen en 7 días.\n\n${brand}`,
   };
 }

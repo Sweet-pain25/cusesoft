@@ -53,7 +53,7 @@ export const api = {
   logout: () => request('/auth/logout', { method: 'POST' }),
   updateBirthYear: (birthYear) =>
     request('/auth/profile', { method: 'PATCH', body: { birthYear } }),
-  createOrder: (items) => request('/orders', { method: 'POST', body: { items } }),
+  createOrder: (items, expectedTotal) => request('/orders', { method: 'POST', body: { items, expectedTotal } }),
   getOrders: () => request('/orders'),
   getOrder: (id) => request(`/orders/${encodeURIComponent(id)}`),
   confirmOrder: (id, operationCode) =>
