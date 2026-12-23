@@ -1,16 +1,20 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const serverDir = path.dirname(fileURLToPath(import.meta.url));
 export const rootDir = path.resolve(serverDir, '..');
+// En Vercel el código es de solo lectura: solo se puede escribir en la carpeta temporal.
+const onVercel = process.env.VERCEL === '1';
 export const publicDir = path.join(rootDir, 'public');
 export const dataDir = path.join(serverDir, 'data');
 export const filesDir = path.join(serverDir, 'files');
-export const outboxDir = path.join(dataDir, 'outbox');
+export const viewsDir = path.join(serverDir, 'views');
+export const outboxDir = path.join(onVercel ? os.tmpdir() : dataDir, 'outbox');
 
-for (const dir of [dataDir, filesDir, outboxDir]) {
+for (const dir of onVercel ? [outboxDir] : [dataDir, filesDir, outboxDir]) {
   fs.mkdirSync(dir, { recursive: true });
 }
 

@@ -108,9 +108,9 @@ server/
   mailer.js          API de Resend y bandeja de desarrollo
   data/products.json Catálogo de ejemplo para inicializar Supabase
   files/             Descargables privados, fuera de Git
+  views/home.html    Tienda y panel integrado
+  views/admin.html   Panel independiente
 public/
-  index.html         Tienda y panel integrado
-  admin.html         Panel independiente
   js/admin-core.js   Lógica compartida del panel
   js/analytics.js    Google Tag Manager
   css/               Estilos
@@ -187,6 +187,10 @@ Los enlaces HTTPS de YouTube y Vimeo se reproducen dentro de Mis compras y del p
 
 Pruebas: npm test. Usan datos simulados y HTTP local; no envían correos ni modifican pagos reales.
 
+
+## Modo de ejecución en Vercel
+
+`vercel.json` fija el modo Express (Node) y `index.js` es la entrada. No cambies el proyecto al modo Container: ese modo mantiene el servidor encendido unos minutos después de cada visita y agota la memoria incluida en el plan. El Dockerfile queda para uso local u otro hosting.
 
 ## Activación en Vercel y Resend
 

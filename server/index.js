@@ -2,7 +2,6 @@ import { beginSignup, resendSignup, beginPasswordReset, beginPasswordSetup, fini
 import { buildHomeSeo } from './seo/seo.js';
 import express from 'express';
 import createDeliveryRoutes from './routes/delivery.js';
-import { fileURLToPath } from 'node:url';
 import { getRobots, getSitemap, renderProductPage } from './controllers/productsController.js';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -19,7 +18,7 @@ import {
   updateBirthYear,
   verifyOtp,
 } from './auth.js';
-import { config, publicDir } from './config.js';
+import { config, publicDir, viewsDir } from './config.js';
 import { getDb, initializeOrders, initializeUsers, isAdminUser, publicUser, refreshUsers, setUserRole } from './models/db.js';
 import { listOutbox, readOutbox } from './mailer.js';
 import {
@@ -56,6 +55,7 @@ import {
   escapeHtml,
   HttpError,
   normalizeEmail,
+  PUBLIC_PAGE_CACHE,
   signPayload,
   verifyPayload,
 } from './util.js';
@@ -64,7 +64,7 @@ const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
 app.set('view engine', 'ejs');
-app.set('views', fileURLToPath(new URL('./views', import.meta.url)));
+app.set('views', viewsDir);
 
 let supabaseOrigin = '';
 try {
@@ -698,9 +698,9 @@ app.patch('/api/admin/users/:id/role', requireAdmin, async (req, res) => {
   res.json({ user });
 });
 
-app.get('/admin', (_req, res) => {
+app.get(['/admin', '/admin.html'], (_req, res) => {
   res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-  res.sendFile(path.join(publicDir, 'admin.html'));
+  res.sendFile(path.join(viewsDir, 'admin.html'));
 });
 
 app.get('/api/download/:token', async (req, res, next) => {
@@ -762,8 +762,8 @@ if (config.devMode || process.env.ALLOW_DEV_OUTBOX === 'true') {
 
 async function renderHome(_req, res) {
   await ensureFreshProducts();
-  const html = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf8');
-  res.setHeader('Cache-Control', 'no-cache');
+  const html = fs.readFileSync(path.join(viewsDir, 'home.html'), 'utf8');
+  res.setHeader('Cache-Control', PUBLIC_PAGE_CACHE);
   return res.type('html').send(html.replace('</head>', `${buildHomeSeo(listProducts())}</head>`));
 }
 app.get(['/', '/index.html'], renderHome);
@@ -784,6 +784,9 @@ app.use(
       // HTML and unversioned modules/styles must revalidate after a deployment.
       if (/\.(html|js|css)$/i.test(filePath)) {
         res.setHeader('Cache-Control', 'no-cache');
+      } else if (/[\\/]covers[\\/]/.test(filePath)) {
+        // La CDN guarda las portadas generadas y evita encender el servidor por cada una.
+        res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=86400');
       }
     },
   }),

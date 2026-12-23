@@ -136,3 +136,6 @@ export function personName(value, max = 60) {
   if (!/^[a-záéíóúüñ' -]+$/i.test(name)) return null;
   return name;
 }
+
+// Páginas iguales para todos: el navegador revalida y la CDN las reutiliza un minuto.
+export const PUBLIC_PAGE_CACHE = 'public, max-age=0, s-maxage=60, stale-while-revalidate=300';
