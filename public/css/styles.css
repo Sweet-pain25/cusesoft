@@ -3428,7 +3428,20 @@ select.input {
   }
 }
 
-@media (max-width: 350px) {
+@media (max-width: 389px) {
+  .site-header .header-actions {
+    gap: 4px;
+  }
+
+  .site-header .theme-btn,
+  .site-header .cart-btn,
+  .site-header .menu-btn {
+    width: 38px;
+    height: 38px;
+  }
+}
+
+@media (max-width: 359px) {
   .site-header .brand-text {
     display: none;
   }
