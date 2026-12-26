@@ -64,7 +64,7 @@ async function startStore(t, { mode = 'on', webhookSecret = SECRET } = {}) {
     const send = (status, data) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(data)); };
     if (req.method === 'POST') {
       const key = req.headers['x-idempotency-key'];
-      mp.requests.push({ body, key, auth: req.headers.authorization });
+      mp.requests.push({ body, key, auth: req.headers.authorization, device: req.headers['x-meli-session-id'] });
       let order = mp.orders.get(mp.keys.get(key));
       if (!order && mp.behavior !== 'lost') {
         const [status, detail] = OUTCOMES[body.payer.phone.number];
@@ -140,6 +140,26 @@ test('Yape: aprobado entrega al instante y cobra el total del pedido', async (t)
   assert.equal(publicConfig.data.yapeCodeEnabled, true);
   assert.doesNotMatch(JSON.stringify(publicConfig.data), /APP_USR-secreta/);
   assert.match(publicConfig.headers.get('content-security-policy'), /script-src [^;]*sdk\.mercadopago\.com/);
+});
+
+test('Yape: envía los datos que usa el control de seguridad de Mercado Pago', async (t) => {
+  const { mp, call, login, newOrder, pay } = await startStore(t);
+  const ana = await login('ana@example.test');
+  const deviceId = `armor.${'a1'.repeat(60)}.${'b2'.repeat(30)}`;
+  const first = await newOrder(ana);
+  await pay(ana, first.order.id, '111111113', { deviceId });
+  assert.equal(mp.requests[0].device, deviceId);
+  assert.deepEqual(mp.requests[0].body.payer, { email: 'ana@example.test', first_name: 'Ana', last_name: 'Prueba', phone: { area_code: '51', number: '111111113' } });
+  assert.deepEqual(mp.requests[0].body.items, [{ title: 'P1', unit_price: '9.90', quantity: 1 }]);
+  // Sin identificador, o con uno alterado, el pago sigue sin esa cabecera.
+  assert.equal((await pay(ana, first.order.id, '111111111', { deviceId: 'malo\r\nX-Otro: 1' })).data.order.status, 'paid');
+  assert.equal(mp.requests[1].device, undefined);
+
+  const pages = await Promise.all([call('/'), call('/')]);
+  const nonces = pages.map((page) => page.headers.get('content-security-policy').match(/'nonce-([^']+)'/)[1]);
+  assert.notEqual(nonces[0], nonces[1]);
+  assert.match(pages[0].headers.get('cache-control'), /private/);
+  assert.ok(pages[0].data.includes(`<meta name="mp-nonce" content="${nonces[0]}">`));
 });
 
 test('Yape: rechazo claro y reintento con otro código', async (t) => {

@@ -76,20 +76,22 @@ try {
 }
 const mercadoPagoOn = config.mercadoPago.mode !== 'off';
 const mpScripts = mercadoPagoOn ? ' https://sdk.mercadopago.com https://http2.mlstatic.com' : '';
-const mpHosts = mercadoPagoOn ? ' https://*.mercadopago.com https://*.mercadolibre.com' : '';
+const mpHosts = mercadoPagoOn ? ' https://*.mercadopago.com https://*.mercadolibre.com https://*.mercadolivre.com' : '';
 
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+  // El SDK de Mercado Pago inserta su control antifraude como script en línea.
+  if (mercadoPagoOn && ['/', '/index.html'].includes(req.path)) res.locals.cspNonce = crypto.randomBytes(16).toString('base64');
   res.setHeader(
     'Content-Security-Policy',
     [
       "default-src 'self'",
       `img-src 'self' data: blob:${supabaseOrigin ? ` ${supabaseOrigin}` : ''} https:`,
       "style-src 'self' 'unsafe-inline' https://accounts.google.com",
-      `script-src 'self' https://accounts.google.com https://www.gstatic.com https://www.googletagmanager.com${mpScripts}`,
+      `script-src 'self' https://accounts.google.com https://www.gstatic.com https://www.googletagmanager.com${mpScripts}${res.locals.cspNonce ? ` 'nonce-${res.locals.cspNonce}'` : ''}`,
       `frame-src https://accounts.google.com https://www.youtube-nocookie.com https://player.vimeo.com${mpHosts}`,
       "media-src 'self' https:",
       `connect-src 'self' https://accounts.google.com https://www.googletagmanager.com https://*.google-analytics.com https://*.google.com${supabaseOrigin ? ` ${supabaseOrigin}` : ''}${mpHosts}`,
@@ -771,8 +773,11 @@ if (config.devMode || process.env.ALLOW_DEV_OUTBOX === 'true') {
 async function renderHome(_req, res) {
   await ensureFreshProducts();
   const html = fs.readFileSync(path.join(viewsDir, 'home.html'), 'utf8');
-  res.setHeader('Cache-Control', PUBLIC_PAGE_CACHE);
-  return res.type('html').send(html.replace('</head>', `${buildHomeSeo(listProducts())}</head>`));
+  const { cspNonce } = res.locals;
+  // El nonce vale para una sola respuesta, así que esa página no se comparte en caché.
+  res.setHeader('Cache-Control', cspNonce ? 'private, no-cache' : PUBLIC_PAGE_CACHE);
+  const nonceMeta = cspNonce ? `<meta name="mp-nonce" content="${cspNonce}">` : '';
+  return res.type('html').send(html.replace('</head>', () => `${nonceMeta}${buildHomeSeo(listProducts())}</head>`));
 }
 app.get(['/', '/index.html'], renderHome);
 app.use((req, res, next) => {

@@ -151,7 +151,7 @@ export async function yapePaymentStatus(user, orderId) {
   return outcome(order, result.status);
 }
 
-export async function payWithYape(user, orderId, { token, phone } = {}) {
+export async function payWithYape(user, orderId, { token, phone, deviceId } = {}) {
   let order = await ownedOrder(user, orderId);
   if (order.status === 'paid') return outcome(order, null);
 
@@ -195,7 +195,16 @@ export async function payWithYape(user, orderId, { token, phone } = {}) {
 
   let result;
   try {
-    const mpOrder = await createYapeOrder({ attemptId: attempt.id, amount: order.total, token, phone, email: user.email });
+    const mpOrder = await createYapeOrder({
+      attemptId: attempt.id,
+      amount: order.total,
+      token,
+      phone,
+      buyer: user,
+      items: order.items,
+      // Opcional: un bloqueador de anuncios puede impedir que exista.
+      deviceId: typeof deviceId === 'string' && /^[\w.-]{8,512}$/.test(deviceId) ? deviceId : undefined,
+    });
     result = await settle(attempt, mpOrder);
   } catch (error) {
     if (error instanceof MercadoPagoError && !error.uncertain) {

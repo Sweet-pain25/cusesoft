@@ -37,6 +37,16 @@ function loadMercadoPago() {
   return sdkPromise;
 }
 
+let mpClient = null;
+
+// Se crea al mostrar el formulario: el control antifraude necesita unos segundos antes del pago.
+async function mercadoPagoClient(publicKey) {
+  await loadMercadoPago();
+  const nonce = document.querySelector('meta[name="mp-nonce"]')?.content;
+  mpClient ||= new window.MercadoPago(publicKey, { locale: 'es-PE', ...(nonce ? { deviceProfileCspNonce: nonce } : {}) });
+  return mpClient;
+}
+
 function removeOrderedItems(order) {
   // Solo lo comprado: el carrito puede tener otros productos.
   for (const item of order?.items || []) removeFromCart(item.productId);
@@ -404,7 +414,11 @@ function render() {
     }
   })();
 
-  if (view.step === 'pay') startTimer();
+  if (view.step === 'pay') {
+    startTimer();
+    // Si falla, se vuelve a intentar al presionar Pagar.
+    if ($('#yapePayBtn')) mercadoPagoClient(view.mercadoPago.publicKey).catch(() => {});
+  }
   if (view.step === 'processing') pollPayment();
   if (view.step === 'confirm') {
     window.requestAnimationFrame(() => {
@@ -579,17 +593,16 @@ async function payWithCode() {
   let sent = false;
 
   try {
-    await loadMercadoPago();
+    const mp = await mercadoPagoClient(view.mercadoPago.publicKey);
     let token;
     try {
-      const mp = new window.MercadoPago(view.mercadoPago.publicKey, { locale: 'es-PE' });
       token = (await mp.yape({ otp, phoneNumber: phone }).create())?.id;
     } catch {
       token = null;
     }
     if (!token) throw new Error('Yape no reconoció el celular o el código. Genera un código nuevo e intenta de nuevo.');
     sent = true;
-    const result = await api.payWithYape(orderId, { token, phone });
+    const result = await api.payWithYape(orderId, { token, phone, deviceId: window.MP_DEVICE_SESSION_ID });
     if (view.order?.id === orderId) applyYapeResult(result);
   } catch (error) {
     if (view.order?.id !== orderId) return;

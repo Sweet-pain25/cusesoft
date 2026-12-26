@@ -10,7 +10,7 @@ export class MercadoPagoError extends Error {
   }
 }
 
-async function mpRequest(path, { method = 'GET', body, idempotencyKey } = {}) {
+async function mpRequest(path, { method = 'GET', body, idempotencyKey, deviceId } = {}) {
   let response;
   let data;
   try {
@@ -20,6 +20,8 @@ async function mpRequest(path, { method = 'GET', body, idempotencyKey } = {}) {
         Authorization: `Bearer ${config.mercadoPago.accessToken}`,
         ...(body ? { 'Content-Type': 'application/json' } : {}),
         ...(idempotencyKey ? { 'X-Idempotency-Key': idempotencyKey } : {}),
+        // Identifica el equipo del comprador para el control de seguridad de Mercado Pago.
+        ...(deviceId ? { 'X-Meli-Session-Id': deviceId } : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
       redirect: 'error',
@@ -39,17 +41,24 @@ async function mpRequest(path, { method = 'GET', body, idempotencyKey } = {}) {
   });
 }
 
-export async function createYapeOrder({ attemptId, amount, token, phone, email }) {
+export async function createYapeOrder({ attemptId, amount, token, phone, buyer, items, deviceId }) {
   const total = amount.toFixed(2);
   const request = () => mpRequest('/v1/orders', {
     method: 'POST',
     idempotencyKey: attemptId,
+    deviceId,
     body: {
       type: 'online',
       processing_mode: 'automatic',
       external_reference: attemptId,
       total_amount: total,
-      payer: { email, phone: { area_code: '51', number: phone } },
+      payer: {
+        email: buyer.email,
+        ...(buyer.name ? { first_name: buyer.name } : {}),
+        ...(buyer.lastName ? { last_name: buyer.lastName } : {}),
+        phone: { area_code: '51', number: phone },
+      },
+      items: items.map((item) => ({ title: item.name, unit_price: item.price.toFixed(2), quantity: 1 })),
       transactions: { payments: [{ amount: total, payment_method: { id: 'yape', type: 'debit_card', token } }] },
     },
   });
