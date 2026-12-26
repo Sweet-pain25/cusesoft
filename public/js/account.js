@@ -39,6 +39,7 @@ function statusChip(status) {
     verifying: 'En verificación',
     expired: 'Vencido',
     rejected: 'Rechazado',
+    refunded: 'Reembolsado',
   };
   return `<span class="status-chip status-${esc(status)}">${esc(labels[status] || status)}</span>`;
 }

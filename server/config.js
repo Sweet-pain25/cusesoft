@@ -50,6 +50,24 @@ const mailerConfigured = Boolean(resendApiKey && mailFrom);
 // Optional legacy password login; Google administrators use their stored role.
 const adminPassword = process.env.ADMIN_PASSWORD || '';
 
+const mpPublicKey = (process.env.MERCADOPAGO_PUBLIC_KEY || '').trim();
+const mpAccessToken = (process.env.MERCADOPAGO_ACCESS_TOKEN || '').trim();
+const mpWebhookSecret = (process.env.MERCADOPAGO_WEBHOOK_SECRET || '').trim();
+
+function mercadoPagoMode() {
+  const requested = (process.env.MERCADOPAGO_MODE || 'off').trim().toLowerCase();
+  if (!['admin', 'on'].includes(requested)) return 'off';
+  if (!mpPublicKey || !mpAccessToken) {
+    console.warn('[mercadopago] Faltan las credenciales: el pago con código de Yape queda apagado.');
+    return 'off';
+  }
+  if (requested === 'on' && !mpWebhookSecret) {
+    console.warn('[mercadopago] Falta MERCADOPAGO_WEBHOOK_SECRET: el pago queda visible solo para administradores.');
+    return 'admin';
+  }
+  return requested;
+}
+
 export const config = {
   port,
   host,
@@ -81,6 +99,15 @@ export const config = {
     // Si colocas una imagen oficial de tu QR de Yape en /public, pon aquí su ruta
     // (por ejemplo "/assets/yape-qr.png"). Si queda vacío se genera un QR informativo.
     qrImage: process.env.YAPE_QR_IMAGE || '',
+  },
+  // Pago con celular y código de Yape. Modos: off, admin (solo administradores) y on.
+  mercadoPago: {
+    mode: mercadoPagoMode(),
+    publicKey: mpPublicKey,
+    accessToken: mpAccessToken,
+    webhookSecret: mpWebhookSecret,
+    apiUrl: (process.env.MERCADOPAGO_API_URL || 'https://api.mercadopago.com').replace(/\/+$/, ''),
+    timeoutMs: 15000,
   },
   resendApiKey,
   mailFrom: mailFrom || '"CuseSoft" <no-reply@cusesoft.local>',

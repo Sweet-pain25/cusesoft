@@ -2,6 +2,8 @@ import { beginSignup, resendSignup, beginPasswordReset, beginPasswordSetup, fini
 import { buildHomeSeo } from './seo/seo.js';
 import express from 'express';
 import createDeliveryRoutes from './routes/delivery.js';
+import createPaymentRoutes from './routes/payments.js';
+import { mercadoPagoOffer } from './payments.js';
 import { getRobots, getSitemap, renderProductPage } from './controllers/productsController.js';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -72,6 +74,9 @@ try {
 } catch {
   supabaseOrigin = '';
 }
+const mercadoPagoOn = config.mercadoPago.mode !== 'off';
+const mpScripts = mercadoPagoOn ? ' https://sdk.mercadopago.com https://http2.mlstatic.com' : '';
+const mpHosts = mercadoPagoOn ? ' https://*.mercadopago.com https://*.mercadolibre.com' : '';
 
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -84,10 +89,10 @@ app.use((req, res, next) => {
       "default-src 'self'",
       `img-src 'self' data: blob:${supabaseOrigin ? ` ${supabaseOrigin}` : ''} https:`,
       "style-src 'self' 'unsafe-inline' https://accounts.google.com",
-      "script-src 'self' https://accounts.google.com https://www.gstatic.com https://www.googletagmanager.com",
-      "frame-src https://accounts.google.com https://www.youtube-nocookie.com https://player.vimeo.com",
+      `script-src 'self' https://accounts.google.com https://www.gstatic.com https://www.googletagmanager.com${mpScripts}`,
+      `frame-src https://accounts.google.com https://www.youtube-nocookie.com https://player.vimeo.com${mpHosts}`,
       "media-src 'self' https:",
-      `connect-src 'self' https://accounts.google.com https://www.googletagmanager.com https://*.google-analytics.com https://*.google.com${supabaseOrigin ? ` ${supabaseOrigin}` : ''}`,
+      `connect-src 'self' https://accounts.google.com https://www.googletagmanager.com https://*.google-analytics.com https://*.google.com${supabaseOrigin ? ` ${supabaseOrigin}` : ''}${mpHosts}`,
       "font-src 'self' data:",
       "object-src 'none'",
       "base-uri 'self'",
@@ -176,6 +181,7 @@ function requireAdmin(req, _res, next) {
 }
 
 app.use(createDeliveryRoutes({ requireAdmin, requireAuth }));
+app.use(createPaymentRoutes({ requireAuth }));
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, time: new Date().toISOString() });
@@ -193,6 +199,7 @@ app.get('/api/config', async (_req, res) => {
     devMode: config.devMode,
     exposeOtp: config.exposeOtp,
     yape: { name: config.yape.name, phone: config.yape.phone, qrImage: config.yape.qrImage },
+    yapeCodeEnabled: config.mercadoPago.mode === 'on',
     featuredIds: getSettings().featuredIds,
     whatsapp: { phone: getSettings().whatsappPhone || '', message: getSettings().whatsappMessage || '' },
     supportEmail: config.supportEmail,
@@ -282,7 +289,7 @@ app.patch('/api/auth/profile', requireAuth, async (req, res) => {
 
 app.post('/api/orders', requireAuth, orderLimiter, async (req, res) => {
   const result = await createOrder(req.user, req.body?.items, req.body?.expectedTotal);
-  res.status(201).json(result);
+  res.status(201).json({ ...result, mercadoPago: mercadoPagoOffer(req.user, result.order) });
 });
 
 app.get('/api/orders', requireAuth, async (req, res) => {
@@ -290,7 +297,8 @@ app.get('/api/orders', requireAuth, async (req, res) => {
 });
 
 app.get('/api/orders/:id', requireAuth, async (req, res) => {
-  res.json(await getOrderForUser(req.user.id, req.params.id));
+  const result = await getOrderForUser(req.user.id, req.params.id);
+  res.json({ ...result, mercadoPago: mercadoPagoOffer(req.user, result.order) });
 });
 
 app.post('/api/orders/:id/confirm', requireAuth, orderLimiter, async (req, res) => {

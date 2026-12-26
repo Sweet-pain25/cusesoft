@@ -56,6 +56,8 @@ export const api = {
   createOrder: (items, expectedTotal) => request('/orders', { method: 'POST', body: { items, expectedTotal } }),
   getOrders: () => request('/orders'),
   getOrder: (id) => request(`/orders/${encodeURIComponent(id)}`),
+  payWithYape: (id, payload) => request(`/orders/${encodeURIComponent(id)}/yape`, { method: 'POST', body: payload }),
+  yapeStatus: (id) => request(`/orders/${encodeURIComponent(id)}/yape`),
   confirmOrder: (id, operationCode) =>
     request(`/orders/${encodeURIComponent(id)}/confirm`, {
       method: 'POST',

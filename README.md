@@ -89,6 +89,18 @@ El administrador puede crear y editar productos desde el panel integrado o /admi
 
 El comprador inicia sesión, crea un pedido y paga por Yape. El número de operación lo declara el comprador: el proyecto no verifica el pago con una API bancaria. Para cobros reales, configura REQUIRE_MANUAL_APPROVAL=true y revisa los pagos antes de aprobarlos.
 
+### Yape con código de aprobación (Mercado Pago)
+
+El comprador escribe su celular y el código de 6 dígitos de Yape. Mercado Pago aprueba o rechaza en el momento y la tienda entrega sola. El QR con comprobante sigue disponible.
+
+1. Ejecuta supabase/migrations/20261226_mercado_pago.sql.
+2. Configura MERCADOPAGO_PUBLIC_KEY y MERCADOPAGO_ACCESS_TOKEN en el servidor, con MERCADOPAGO_MODE=admin.
+3. En Mercado Pago, abre tu aplicación > Webhooks, registra https://TU-DOMINIO/api/webhooks/mercadopago con el evento Order y guarda la clave en MERCADOPAGO_WEBHOOK_SECRET.
+4. Con credenciales de prueba y una cuenta administradora, usa el celular 111111111 y el código 123456. Esos pedidos quedan como pagados sin dinero real.
+5. Cambia a las credenciales de producción, haz una compra real pequeña y pasa a MERCADOPAGO_MODE=on.
+
+No uses credenciales de prueba con MERCADOPAGO_MODE=on: cualquiera podría descargar sin pagar. Los reembolsos se hacen en Mercado Pago; el aviso bloquea las descargas de ese pedido.
+
 Los correos se envían mediante la API HTTPS de Resend con fetch nativo, sin SMTP. En compras se incluyen enlaces de descarga y, cuando esté configurado, el tutorial.
 
 En desarrollo sin Resend, los correos se escriben en server/data/outbox para pruebas y el código OTP puede mostrarse en pantalla. No publiques esa bandeja ni expongas OTP en producción. Los OTP en memoria se pierden al reiniciar el proceso.

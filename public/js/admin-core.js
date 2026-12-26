@@ -58,6 +58,7 @@ const STATUS_LABELS = {
   verifying: 'En verificación',
   paid: 'Pagado',
   expired: 'Vencido',
+  refunded: 'Reembolsado',
 };
 
 export function createAdminController({
@@ -301,6 +302,7 @@ export function createAdminController({
       paid: paid.length,
       pending: orders.filter((o) => o.status === 'pending').length,
       expired: orders.filter((o) => o.status === 'expired').length,
+      refunded: orders.filter((o) => o.status === 'refunded').length,
     };
     const labels = {
       all: 'Todos',
@@ -308,6 +310,7 @@ export function createAdminController({
       paid: 'Pagados',
       pending: 'Pendientes',
       expired: 'Vencidos',
+      refunded: 'Reembolsados',
     };
 
     const filtersEl = $('#filters');

@@ -8,6 +8,8 @@ const view = {
   step: 'summary',
   order: null,
   qr: null,
+  mercadoPago: null,
+  useQr: false,
   links: [],
   emailSent: null,
   emailError: null,
@@ -15,7 +17,25 @@ const view = {
   busy: false,
   error: '',
   timer: null,
+  poll: null,
 };
+
+let sdkPromise = null;
+
+function loadMercadoPago() {
+  sdkPromise ||= new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = 'https://sdk.mercadopago.com/js/v2';
+    script.onload = resolve;
+    script.onerror = () => {
+      sdkPromise = null;
+      script.remove();
+      reject(new Error('No pudimos conectar con Mercado Pago. Revisa tu conexión o paga con el QR.'));
+    };
+    document.head.append(script);
+  });
+  return sdkPromise;
+}
 
 function removeOrderedItems(order) {
   // Solo lo comprado: el carrito puede tener otros productos.
@@ -27,6 +47,10 @@ function stopTimer() {
     window.clearInterval(view.timer);
     view.timer = null;
   }
+  if (view.poll) {
+    window.clearTimeout(view.poll);
+    view.poll = null;
+  }
 }
 
 function resetView() {
@@ -34,6 +58,8 @@ function resetView() {
   view.step = 'summary';
   view.order = null;
   view.qr = null;
+  view.mercadoPago = null;
+  view.useQr = false;
   view.links = [];
   view.emailSent = null;
   view.emailError = null;
@@ -102,9 +128,13 @@ function summaryView() {
         <div class="pay-instructions">
           <h3>Qué pasará al continuar</h3>
           <ol>
-            <li>Creamos tu pedido y te mostramos los datos de Yape.</li>
+            ${state.config?.yapeCodeEnabled
+              ? `<li>Creamos tu pedido.</li>
+            <li>Escribes tu celular y el código de aprobación de Yape.</li>
+            <li>Al aprobarse el pago, habilitamos tus descargas. También puedes pagar con el QR.</li>`
+              : `<li>Creamos tu pedido y te mostramos los datos de Yape.</li>
             <li>Yapeas el monto exacto y guardas tu número de operación.</li>
-            <li>Ingresas el código de operación y adjuntas tu comprobante. Habilitamos las descargas al aprobar el pago.</li>
+            <li>Ingresas el código de operación y adjuntas tu comprobante. Habilitamos las descargas al aprobar el pago.</li>`}
           </ol>
         </div>
         <button class="btn btn-primary btn-block btn-lg" type="button" id="startPaymentBtn">
@@ -157,7 +187,69 @@ function payView() {
           </button>
           <button class="btn btn-ghost btn-block" type="button" id="newQrBtn">Generar un pedido nuevo</button>
         </div>
+        ${view.mercadoPago ? '<button class="link-btn" type="button" data-use-code style="align-self:center;">Pagar con código de Yape</button>' : ''}
         <p class="form-note">No compartas tu código de operación con nadie.</p>
+      </div>
+    </div>`;
+}
+
+function yapeView() {
+  const order = view.order;
+  const expired = view.expired || order.expiresAt < Date.now();
+  return `
+    <div class="modal-head">
+      <span class="eyebrow">Paso 2 de 3</span>
+      <h2 id="checkoutModalTitle">Paga con Yape</h2>
+      <p>Escribe tu celular y el código de aprobación de tu app. Tus descargas se habilitan al aprobarse el pago.</p>
+    </div>
+    ${stepper(2)}
+    <div class="checkout-grid">
+      <div class="checkout-side">
+        ${orderSummary(order.items, order.total)}
+        <div class="pay-instructions">
+          <h3>Dónde está tu código</h3>
+          <ol>
+            <li>Abre Yape en tu celular.</li>
+            <li><span>Entra al menú y toca <strong>Código de aprobación</strong>.</span></li>
+            <li>Copia los 6 dígitos. Duran pocos minutos.</li>
+          </ol>
+        </div>
+        <div class="pay-meta">
+          <span class="timer" id="payTimer">${expired ? 'Expirado' : formatClock(order.expiresAt - Date.now())}</span>
+          <span class="order-chip">${esc(order.code)}</span>
+        </div>
+      </div>
+      <div class="checkout-side">
+        <form class="form" id="yapeForm" novalidate>
+          <div class="field">
+            <label for="yapePhone">Celular afiliado a Yape</label>
+            <input class="input" id="yapePhone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="11" placeholder="Ej. 987 654 321" aria-describedby="payError" required>
+          </div>
+          <div class="field">
+            <label for="yapeOtp">Código de aprobación</label>
+            <input class="input" id="yapeOtp" type="text" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="6 dígitos" aria-describedby="payError" required>
+          </div>
+          <div class="form-error" id="payExpired" role="alert" ${expired ? '' : 'hidden'}>El tiempo para pagar terminó. Genera un pedido nuevo.</div>
+          <div class="form-error" id="payError" role="alert" ${view.error ? '' : 'hidden'}>${esc(view.error)}</div>
+          ${expired
+            ? '<button class="btn btn-primary btn-block btn-lg" type="button" id="newQrBtn">Generar un pedido nuevo</button>'
+            : `<button class="btn btn-primary btn-block btn-lg" type="submit" id="yapePayBtn">Pagar ${formatMoney(order.total)}</button>`}
+          <p class="form-note">Pago procesado por Mercado Pago. No guardamos tu código.</p>
+        </form>
+        ${view.qr ? '<button class="link-btn" type="button" data-use-qr style="align-self:center;">Prefiero pagar con QR y comprobante</button>' : ''}
+      </div>
+    </div>`;
+}
+
+function processingView() {
+  return `
+    <div class="success-wrap" role="status">
+      <span class="success-ico" aria-hidden="true">${icons.clock}</span>
+      <h2 id="checkoutModalTitle">Estamos confirmando tu pago</h2>
+      <p>Mercado Pago todavía no responde. No vuelvas a pagar: cuando se confirme, verás tus descargas aquí y en Mis compras.</p>
+      <div class="success-order">Pedido <strong>${esc(view.order.code)}</strong> · ${formatMoney(view.order.total)}</div>
+      <div class="success-actions" style="margin-top:20px;">
+        <button class="btn btn-primary" type="button" id="goAccountBtn">Ir a mis compras</button>
       </div>
     </div>`;
 }
@@ -294,7 +386,9 @@ function render() {
       case 'loading':
         return `<div class="modal-head"><span class="eyebrow">Checkout</span><h2 id="checkoutModalTitle">Cargando pedido...</h2></div><div class="skeleton skeleton-line w-60"></div><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-line w-40"></div>`;
       case 'pay':
-        return payView();
+        return view.mercadoPago && !view.useQr ? yapeView() : payView();
+      case 'processing':
+        return processingView();
       case 'confirm':
         return confirmView();
       case 'success':
@@ -311,6 +405,7 @@ function render() {
   })();
 
   if (view.step === 'pay') startTimer();
+  if (view.step === 'processing') pollPayment();
   if (view.step === 'confirm') {
     window.requestAnimationFrame(() => {
       const input = $('#operationCode');
@@ -355,7 +450,7 @@ function setBusy(element, busy, text) {
   }
 }
 
-function showPayError(message) {
+function showInlineError(message) {
   view.error = message;
   const box = $('#payError');
   if (box) {
@@ -363,6 +458,10 @@ function showPayError(message) {
     box.textContent = message;
     box.scrollIntoView({ block: 'nearest' });
   }
+}
+
+function showPayError(message) {
+  showInlineError(message);
   toast(message, 'error');
 }
 
@@ -387,11 +486,13 @@ async function startPayment() {
     const data = await api.createOrder(state.cart, cartTotal());
     view.order = data.order;
     view.qr = data.qr;
+    view.mercadoPago = data.mercadoPago || null;
+    view.useQr = false;
     view.links = [];
     view.expired = false;
     view.step = 'pay';
     render();
-    toast('Pedido creado. Ya puedes yapear.', 'success', 'Pago listo');
+    toast(view.mercadoPago ? 'Pedido creado. Ten a la mano tu app de Yape.' : 'Pedido creado. Ya puedes yapear.', 'success', 'Pago listo');
   } catch (error) {
     if (error.status === 401) {
       closeModal('checkoutModal');
@@ -413,6 +514,104 @@ async function startPayment() {
   } finally {
     view.busy = false;
     setBusy(button, false, '');
+  }
+}
+
+function applyYapeResult(result) {
+  view.order = result.order || view.order;
+  if (view.order.status === 'paid') {
+    view.links = result.links || [];
+    view.step = 'success';
+    view.error = '';
+    removeOrderedItems(view.order);
+    render();
+    toast('Pago aprobado. Tus enlaces están listos.', 'success', 'Compra completada');
+    return;
+  }
+  if (result.processing) {
+    view.step = 'processing';
+    render();
+    return;
+  }
+  // El pedido cambió o el cobro no se aprobó: se vuelve a la pantalla que corresponde.
+  view.error = 'El pago no se aprobó. Genera un código nuevo e intenta de nuevo.';
+  if (view.order.status === 'verifying') view.step = 'verifying';
+  else view.step = view.order.status === 'pending' ? 'pay' : 'expired';
+  render();
+}
+
+function pollPayment(attempt = 0) {
+  const orderId = view.order.id;
+  if (attempt >= 20) return;
+  view.poll = window.setTimeout(async () => {
+    const result = await api.yapeStatus(orderId).catch(() => null);
+    if (view.step !== 'processing' || view.order?.id !== orderId || !view.poll) return;
+    if (result && !result.processing) applyYapeResult(result);
+    else pollPayment(attempt + 1);
+  }, attempt < 5 ? 3000 : 10000);
+}
+
+async function payWithCode() {
+  if (view.busy) return;
+  const phoneInput = $('#yapePhone');
+  const otpInput = $('#yapeOtp');
+  const phone = phoneInput.value.replace(/\D/g, '');
+  const otp = otpInput.value.replace(/\D/g, '');
+  phoneInput.setAttribute('aria-invalid', String(phone.length !== 9));
+  otpInput.setAttribute('aria-invalid', String(otp.length !== 6));
+  if (phone.length !== 9) {
+    showInlineError('Escribe los 9 dígitos de tu celular de Yape.');
+    phoneInput.focus();
+    return;
+  }
+  if (otp.length !== 6) {
+    showInlineError('Escribe los 6 dígitos del código de aprobación.');
+    otpInput.focus();
+    return;
+  }
+
+  const orderId = view.order.id;
+  const button = $('#yapePayBtn');
+  view.busy = true;
+  view.error = '';
+  $('#payError').hidden = true;
+  setBusy(button, true, 'Procesando pago...');
+  let sent = false;
+
+  try {
+    await loadMercadoPago();
+    let token;
+    try {
+      const mp = new window.MercadoPago(view.mercadoPago.publicKey, { locale: 'es-PE' });
+      token = (await mp.yape({ otp, phoneNumber: phone }).create())?.id;
+    } catch {
+      token = null;
+    }
+    if (!token) throw new Error('Yape no reconoció el celular o el código. Genera un código nuevo e intenta de nuevo.');
+    sent = true;
+    const result = await api.payWithYape(orderId, { token, phone });
+    if (view.order?.id === orderId) applyYapeResult(result);
+  } catch (error) {
+    if (view.order?.id !== orderId) return;
+    if (error.status === 401) {
+      closeModal('checkoutModal');
+      openAuth({ intent: 'checkout' });
+    } else if (sent && (error.code === 'NETWORK' || error.status === 500 || error.status === 503 || error.status === 504 || (error.status === 502 && !error.code))) {
+      // Se cortó la conexión después de enviar el cobro: puede haberse aprobado.
+      view.step = 'processing';
+      render();
+    } else if (error.code === 'ORDER_EXPIRED') {
+      view.expired = true;
+      view.error = error.message;
+      render();
+    } else {
+      showInlineError(error.message);
+      setBusy(button, false, '');
+      otpInput.value = '';
+      otpInput.focus();
+    }
+  } finally {
+    view.busy = false;
   }
 }
 
@@ -500,6 +699,12 @@ function handleClick(event) {
     render();
     return;
   }
+  if (event.target.closest('[data-use-qr], [data-use-code]')) {
+    view.useQr = Boolean(event.target.closest('[data-use-qr]'));
+    view.error = '';
+    render();
+    return;
+  }
   if (event.target.closest('#newQrBtn')) {
     startPayment();
     return;
@@ -519,6 +724,10 @@ function handleSubmit(event) {
   if (event.target.id === 'confirmForm') {
     event.preventDefault();
     confirmPayment();
+  }
+  if (event.target.id === 'yapeForm') {
+    event.preventDefault();
+    payWithCode();
   }
 }
 
@@ -550,6 +759,7 @@ export async function openCheckoutWithOrder(orderId) {
     const data = await api.getOrder(orderId);
     view.order = data.order;
     view.qr = data.qr || null;
+    view.mercadoPago = data.mercadoPago || null;
     view.links = data.links || [];
     view.expired = data.order.expiresAt < Date.now();
 

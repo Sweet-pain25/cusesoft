@@ -154,7 +154,7 @@ export async function createOrder(user, productIds, expectedTotal) {
   };
 }
 
-async function deliverPaidOrder(user, order) {
+export async function deliverPaidOrder(user, order) {
   const previousStatus = order.status;
   order.status = 'paid';
   order.paidAt = new Date().toISOString();
