@@ -10,6 +10,8 @@ import { HttpError } from './util.js';
 const UUID_RE = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 // Tope más alto que Yape permite configurar por operación.
 const YAPE_MAX_AMOUNT = 2000;
+// Mercado Pago rechaza S/ 1.00 con invalid_transaction_amount.
+const YAPE_MIN_AMOUNT = 2;
 // Si Mercado Pago no conoce el intento pasado este plazo, se permite otro cobro.
 const LOST_ATTEMPT_MS = 10 * 60 * 1000;
 
@@ -19,6 +21,7 @@ const REJECTION_MESSAGES = {
   required_call_for_authorize: 'Tu banco no autorizó el pago. Comunícate con ellos o paga con el QR.',
   max_attempts_exceeded: 'Superaste los intentos permitidos por Yape. Espera un momento o paga con el QR.',
   bad_filled_card_data: 'El celular o el código no son correctos. Genera un código nuevo en Yape e intenta de nuevo.',
+  high_risk: 'Mercado Pago rechazó el pago por seguridad. No repitas el intento: usa otro Yape o paga con el QR.',
   invalid_card_token: 'El código venció o ya se usó. Genera uno nuevo en Yape e intenta de nuevo.',
 };
 const DEFAULT_REJECTION = 'Yape no aprobó el pago. Genera un código nuevo e intenta otra vez, o paga con el QR.';
@@ -26,7 +29,7 @@ const DEFAULT_REJECTION = 'Yape no aprobó el pago. Genera un código nuevo e in
 export function mercadoPagoOffer(user, order) {
   const { mode, publicKey } = config.mercadoPago;
   const allowed = mode === 'on' || (mode === 'admin' && isAdminUser(user));
-  if (!allowed || order.status !== 'pending' || order.total <= 0 || order.total > YAPE_MAX_AMOUNT) return null;
+  if (!allowed || order.status !== 'pending' || order.total < YAPE_MIN_AMOUNT || order.total > YAPE_MAX_AMOUNT) return null;
   return { publicKey };
 }
 

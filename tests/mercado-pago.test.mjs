@@ -11,6 +11,7 @@ const SECRET = 'clave-webhook';
 const OUTCOMES = {
   111111111: ['processed', 'accredited'],
   111111113: ['failed', 'insufficient_amount'],
+  111111114: ['failed', 'high_risk'],
   111111117: ['failed', 'bad_filled_card_data'],
 };
 const listen = async (server) => {
@@ -267,4 +268,13 @@ test('modos: oculto en off, solo administradores en admin y sin clave de avisos'
     assert((await store.newOrder(await store.login('jefa@example.test'))).mercadoPago);
     assert.equal((await store.call('/api/config')).data.yapeCodeEnabled, false);
   }
+});
+
+test('Yape: el rechazo por seguridad se explica y S/ 1.00 solo ofrece el QR', async (t) => {
+  const { db, login, newOrder, pay } = await startStore(t);
+  const ana = await login('ana@example.test');
+  const { order } = await newOrder(ana);
+  assert.match((await pay(ana, order.id, '111111114')).data.error, /seguridad/);
+  db.orders[0].total = 1;
+  assert.equal((await pay(ana, order.id)).data.code, 'YAPE_UNAVAILABLE');
 });
